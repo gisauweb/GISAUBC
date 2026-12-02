@@ -15,17 +15,8 @@ const MEMBERSHIP_PRICES: Record<string, number> = {
   sem2: 5,
 };
 
-/**
- * Returns the current academic year string (e.g. "2026-2027").
- * Academic year starts June 1 — matches the convention used throughout the codebase.
- */
-export const getCurrentAcademicYear = (): string => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth() + 1; // 1-indexed
-  const startYear = month >= 6 ? year : year - 1;
-  return `${startYear}-${startYear + 1}`;
-};
+import { getCurrentAcademicYear } from "./academicYear.js";
+export { getCurrentAcademicYear };
 
 /**
  * Calculates the expected total in cents from authoritative server-side prices.
