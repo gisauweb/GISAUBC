@@ -1,6 +1,7 @@
 import express from "express";
 import * as RegistrationController from "../controllers/registration.controller.js";
 import { requireAdmin, requireAuth } from "../middleware.js";
+import { authReadLimiter, registrationWriteLimiter } from "../rateLimits.js";
 
 const router = express.Router();
 
@@ -8,7 +9,12 @@ const router = express.Router();
  * GET /registrations/me
  * Get the authenticated user's event registrations.
  */
-router.get("/me", requireAuth, RegistrationController.getMyRegistrations);
+router.get(
+  "/me",
+  requireAuth,
+  authReadLimiter,
+  RegistrationController.getMyRegistrations,
+);
 
 /**
  * GET /registrations/:eventId
@@ -21,12 +27,22 @@ router.get("/:eventId", requireAuth, requireAdmin, RegistrationController.getEve
  * Register the authenticated user for an event.
  * Body: { eventId: number, paymentIntentId?: string }
  */
-router.post("/", requireAuth, RegistrationController.registerForEvent);
+router.post(
+  "/",
+  requireAuth,
+  registrationWriteLimiter,
+  RegistrationController.registerForEvent,
+);
 
 /**
  * DELETE /registrations/:eventId
  * Cancel the authenticated user's registration for an event.
  */
-router.delete("/:eventId", requireAuth, RegistrationController.cancelRegistration);
+router.delete(
+  "/:eventId",
+  requireAuth,
+  registrationWriteLimiter,
+  RegistrationController.cancelRegistration,
+);
 
 export default router;

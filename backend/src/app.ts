@@ -1,7 +1,6 @@
 import cors from "cors";
 import "dotenv/config";
 import express, { Router } from "express";
-import rateLimit from "express-rate-limit";
 import auth from "./api/auth.route.js";
 import * as AuthController from "./controllers/auth.controller.js";
 import { requireAuth } from "./middleware.js";
@@ -10,6 +9,11 @@ import merch from "./api/merch.route.js";
 import payment from "./api/payment.route.js";
 import post from "./api/post.route.js";
 import registration from "./api/registration.route.js";
+import {
+  authReadLimiter,
+  generalLimiter,
+  sensitiveLimiter,
+} from "./rateLimits.js";
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -17,35 +21,6 @@ const port = process.env.PORT || 3000;
 // Vercel (and any reverse proxy) sets X-Forwarded-For. Required so
 // express-rate-limit does not throw ERR_ERL_UNEXPECTED_X_FORWARDED_FOR.
 app.set("trust proxy", 1);
-
-// ── Rate limiters ────────────────────────────────────────────────────────────
-
-// General: 120 requests per minute per IP (covers public browsing)
-const generalLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 120,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "Too many requests, please try again later." },
-});
-
-// Sensitive: 10 requests per 15 minutes per IP (registration, payment — actual writes)
-const sensitiveLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "Too many attempts, please try again later." },
-});
-
-// Auth read: 60 requests per minute per IP (GET /auth/me — just reading your own profile)
-const authReadLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 60,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "Too many requests, please try again later." },
-});
 
 app.use(generalLimiter);
 
@@ -71,7 +46,7 @@ api.use("/auth", sensitiveLimiter, auth);   // register, google, callback — st
 api.use("/members", authReadLimiter, member);
 api.use("/merch", merch);
 api.use("/payment", sensitiveLimiter, payment);
-api.use("/registrations", sensitiveLimiter, registration);
+api.use("/registrations", registration);
 
 app.use("/api/v1", api);
 
