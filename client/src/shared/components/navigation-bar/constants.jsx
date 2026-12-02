@@ -1,5 +1,6 @@
 import About from 'pages/about/About';
 import Events from 'pages/events/Events';
+import Gallery from 'pages/gallery/Gallery';
 import WorkInProgress from 'pages/404/WorkInProgress';
 import Home from 'pages/home/Home';
 import Members from 'pages/members/Members';
@@ -37,6 +38,12 @@ export const pages = [
 		path: '/partners',
 		hasLandingImage: true,
 		element: <Partners />,
+	},
+	{
+		name: 'Gallery',
+		path: '/gallery',
+		hasLandingImage: true,
+		element: <Gallery />,
 	},
 	// {
 	// 	name: 'Games',
