@@ -1,8 +1,20 @@
 import { MapPinIcon, TagIcon, UserGroupIcon, LockClosedIcon } from '@heroicons/react/24/solid';
 import { useUpcomingPosts, EventType } from 'hooks/usePosts';
+import { useMyRegistrations } from 'hooks/useRegistrations';
+import { getRegisterAction, spotsLeftLabel } from 'libs/eventPricing';
+import ReactGA from 'react-ga4';
+import { useNavigate } from 'react-router-dom';
 
-export default function UpcomingEventCard({ isMember = false }) {
+export default function UpcomingEventCard({ isMember = false, token }) {
 	const { posts, loading, error } = useUpcomingPosts(EventType.EVENT);
+	const { registrations } = useMyRegistrations(token);
+	const navigate = useNavigate();
+	const track = (event) => ReactGA.event({ category: 'Event', action: `Clicked register for ${event.title}` });
+	const handleInternal = (event, to) => {
+		track(event);
+		navigate(to);
+	};
+	const signedUpIds = new Set(registrations.filter((r) => r.status === 'confirmed').map((r) => r.eventId));
 
 	return (
 		<div className='bg-games-box rounded-2xl w-full p-6 sm:p-8'>
@@ -41,6 +53,10 @@ export default function UpcomingEventCard({ isMember = false }) {
 				{posts.map((event) => {
 					const isOpenToAll = event.priceRegular != null;
 					const canRegister = isMember || isOpenToAll;
+					const action = getRegisterAction(event);
+					const spots = spotsLeftLabel(event);
+					const buttonClass =
+						'self-start inline-block bg-primary text-white text-xs px-5 py-2 rounded-full font-semibold hover:bg-[#5a1e1e] transition-colors duration-150';
 
 					return (
 						<div
@@ -98,12 +114,24 @@ export default function UpcomingEventCard({ isMember = false }) {
 								</div>
 
 								{/* Register button — context-aware */}
-								{canRegister && event.registrationLink ? (
+								{signedUpIds.has(event.id) ? (
+									<p className='text-sm font-semibold text-green-700'>Signed up ✓</p>
+								) : action.kind === 'full' ? (
+									<p className='text-sm font-semibold text-gray-400'>Full</p>
+								) : action.kind === 'internal' ? (
+									<div className='flex items-center gap-3'>
+										<button type='button' onClick={() => handleInternal(event, action.to)} className={buttonClass}>
+											Register →
+										</button>
+										{spots && <span className='text-xs text-gray-500'>{spots}</span>}
+									</div>
+								) : action.kind === 'external' && canRegister ? (
 									<a
-										href={event.registrationLink}
+										href={action.href}
 										target='_blank'
 										rel='noopener noreferrer'
-										className='self-start inline-block bg-primary text-white text-xs px-5 py-2 rounded-full font-semibold hover:bg-[#5a1e1e] transition-colors duration-150'
+										onClick={() => track(event)}
+										className={buttonClass}
 									>
 										Register →
 									</a>

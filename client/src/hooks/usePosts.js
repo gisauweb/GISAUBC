@@ -20,6 +20,11 @@ export function useUpcomingPosts(type) {
 	};
 }
 
+export function usePost(id) {
+	const { data, error } = useSWR(`${import.meta.env.VITE_API_BASE_URL}/posts/${id}`, fetcher);
+	return { post: data, loading: !error && !data, error };
+}
+
 // Hook to fetch all posts
 export function usePastPosts(type) {
 	const query = type ? `?eventType=${type}` : '';

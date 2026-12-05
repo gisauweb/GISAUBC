@@ -14,6 +14,7 @@ import AdminAuthCallback from 'auth/AdminAuthCallback';
 import UpdatePassword from 'auth/UpdatePassword';
 import AdminApp from 'pages/admin/Admin';
 import WorkInProgress from 'pages/404/WorkInProgress';
+import EventRegister from 'pages/events/EventRegister';
 
 function App() {
 	const { posts, loading, error } = useUpcomingPosts();
@@ -74,6 +75,7 @@ function App() {
 					{button.map((btn) => (
 						<Route key={btn.name} path={btn.path} element={btn.element} />
 					))}
+					<Route path='/events/:id/register' element={<EventRegister />} />
 					{/* <Route path='/app' element={<WorkInProgress />} /> */}
 				</Route>
 				<Route path='/app' element={<Games />} />

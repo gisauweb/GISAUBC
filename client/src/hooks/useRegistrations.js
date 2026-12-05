@@ -8,6 +8,6 @@ export function useMyRegistrations(token) {
 
 export function useQuote(eventId, token) {
 	const key = token && eventId ? ['/registrations/quote', eventId, token] : null;
-	const { data, error } = useSWR(key, ([, id, t]) => getQuote(t, id));
-	return { quote: data, loading: !error && !data, error };
+	const { data, error, mutate } = useSWR(key, ([, id, t]) => getQuote(t, id));
+	return { quote: data, loading: !error && !data, error, mutate };
 }

@@ -1,6 +1,7 @@
 import Activity from './components/Activity';
 // import Leaderboard from './components/Leaderboard';
 import Points from './components/Points';
+import MyEvents from './components/MyEvents';
 import Profile from './components/Profile';
 import UpcomingEventCard from 'pages/games/UpcomingEventCard';
 
@@ -18,7 +19,8 @@ export default function Dashboard({ account, picture, token }) {
 						</div>
 					</div>
 					<Activity account={account} />
-					<UpcomingEventCard isMember={true} />
+					<MyEvents account={account} token={token} />
+					<UpcomingEventCard isMember={true} token={token} />
 				</div>
 			</div>
 		</div>

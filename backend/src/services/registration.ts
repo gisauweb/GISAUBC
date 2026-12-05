@@ -36,6 +36,7 @@ export type RegistrationWithEvent = Pick<
 	| "amountDue"
 	| "paymentMethod"
 	| "paymentStatus"
+	| "paymentProofUrl"
 	| "refundStatus"
 	| "refundNote"
 	| "createdAt"
@@ -384,6 +385,7 @@ export const get_user_registrations = async (
 			amountDue: r.amountDue,
 			paymentMethod: r.paymentMethod,
 			paymentStatus: r.paymentStatus,
+			paymentProofUrl: r.paymentProofUrl,
 			refundStatus: r.refundStatus,
 			refundNote: r.refundNote,
 			createdAt: r.createdAt,

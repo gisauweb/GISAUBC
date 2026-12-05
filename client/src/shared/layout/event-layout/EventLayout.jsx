@@ -1,20 +1,26 @@
 import upcomingEvent from 'assets/home-page/events/upcoming_event.svg';
 import { useUpcomingPosts } from 'hooks/usePosts';
-import { Link } from 'react-router-dom';
+import { getRegisterAction, isMembersOnly as isMembersOnlyPrice, spotsLeftLabel } from 'libs/eventPricing';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button } from 'shared/components';
 import SubHeading from 'shared/components/SubHeading';
 import './EventLayout.css';
 
 function EventCards({ data }) {
 	const isEvent = data.type === 'event';
-	const isFree = data.priceRegular == null && data.priceMember == null;
-	const isMembersOnly = !isFree && data.priceRegular == null;
+	const navigate = useNavigate();
+	const action = getRegisterAction(data);
+	const spots = spotsLeftLabel(data);
+	// Internal events show their own members-only message on the signup page.
+	const isMembersOnly = data.registrationMode !== 'internal' && isMembersOnlyPrice(data);
 
 	const handleClick = () => {
-		if (isEvent && isMembersOnly) {
+		if (action.kind === 'internal') {
+			navigate(action.to);
+		} else if (isEvent && isMembersOnly) {
 			window.location.href = '/app';
-		} else if (data.registrationLink) {
-			window.open(data.registrationLink, '_blank', 'noreferrer');
+		} else if (action.kind === 'external') {
+			window.open(action.href, '_blank', 'noreferrer');
 		}
 	};
 
@@ -33,9 +39,18 @@ function EventCards({ data }) {
 				</div>
 				<div className='relative w-full sm:w-6/12 mt-5 sm:mt-0' onClick={handleClick}>
 					<Button
-						text={isEvent ? (isMembersOnly ? 'Members Only' : 'Register Now') : 'Order Now'}
-						className='w-full text-start'
+						text={
+							action.kind === 'full'
+								? 'Full'
+								: isEvent
+									? isMembersOnly
+										? 'Members Only'
+										: 'Register Now'
+									: 'Order Now'
+						}
+						className={`w-full text-start ${action.kind === 'full' ? 'opacity-50 pointer-events-none' : ''}`}
 					/>
+					{spots && <p className='text-sm text-gray-500 mt-1'>{spots}</p>}
 				</div>
 			</div>
 		</div>
