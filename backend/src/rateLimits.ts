@@ -9,7 +9,7 @@ export const generalLimiter = rateLimit({
   message: { error: "Too many requests, please try again later." },
 });
 
-// Sensitive: 10 requests per 15 minutes per IP (registration, payment — actual writes)
+// Sensitive: 10 requests per 15 minutes per IP (auth register/callback — actual writes)
 export const sensitiveLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
@@ -34,4 +34,5 @@ export const registrationWriteLimiter = rateLimit({
   keyGenerator: (req) => req.user!.sub,
   standardHeaders: true,
   legacyHeaders: false,
+  message: { error: "Too many attempts, please try again later." },
 });

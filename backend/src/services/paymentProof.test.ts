@@ -41,6 +41,11 @@ describe("isOwnProofUrl", () => {
     assert.equal(isOwnProofUrl(`${base}x.png?token=1`, userId, supabaseUrl), false);
   });
 
+  it("rejects fragment and backslash", () => {
+    assert.equal(isOwnProofUrl(`${base}x.png#frag`, userId, supabaseUrl), false);
+    assert.equal(isOwnProofUrl(`${base}a\\b.png`, userId, supabaseUrl), false);
+  });
+
   it("rejects non-string", () => {
     assert.equal(isOwnProofUrl(42, userId, supabaseUrl), false);
   });

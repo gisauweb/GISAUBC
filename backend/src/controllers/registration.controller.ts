@@ -1,39 +1,32 @@
 import type { Request, Response } from "express";
-import * as PaymentService from "../services/payment.js";
 import * as RegistrationService from "../services/registration.js";
 
 /**
  * POST /api/v1/registrations
  * Register the authenticated user for an event.
- * Body: { eventId: number, paymentIntentId?: string }
+ * Interim: Task 5 rewrites this controller (validation, error map, emails).
  */
 export async function registerForEvent(req: Request, res: Response) {
 	const userId = req.user!.sub;
-	const { eventId, paymentIntentId } = req.body;
+	const email = req.user!.email;
+	const { eventId, firstName, lastName, studentId, paymentMethod, paymentProofUrl, answers } =
+		req.body;
 
-	if (typeof eventId !== "number") {
+	if (typeof eventId !== "number" || !email) {
 		return res.status(400).json({ error: "eventId must be a number" });
 	}
 
 	try {
-		// Determine the applicable price and validate access
-		const { amountCents } = await RegistrationService.get_event_price_for_user(userId, eventId);
-
-		// Verify payment for paid events
-		if (amountCents > 0) {
-			if (!paymentIntentId) {
-				return res.status(402).json({ error: "Payment required for this event" });
-			}
-			const valid = await PaymentService.verifyPayment(paymentIntentId, amountCents);
-			if (!valid) {
-				return res.status(402).json({ error: "Payment not completed or amount mismatch" });
-			}
-		}
-
 		const registration = await RegistrationService.register_for_event({
 			userId,
+			email,
 			eventId,
-			paymentIntentId,
+			firstName,
+			lastName,
+			studentId: studentId ?? null,
+			paymentMethod: paymentMethod ?? null,
+			paymentProofUrl: paymentProofUrl ?? null,
+			answers: answers ?? {},
 		});
 		return res.status(201).json(registration);
 	} catch (e: any) {
@@ -67,8 +60,8 @@ export async function cancelRegistration(req: Request, res: Response) {
 	}
 
 	try {
-		const registration = await RegistrationService.cancel_registration(userId, eventId);
-		return res.json(registration);
+		const result = await RegistrationService.cancel_registration(userId, eventId);
+		return res.json(result.registration);
 	} catch (e: any) {
 		if (e.message === "REGISTRATION_NOT_FOUND") {
 			return res.status(404).json({ error: "No active registration found for this event" });
@@ -106,7 +99,9 @@ export async function getEventRegistrations(req: Request, res: Response) {
 	}
 
 	try {
-		const registrations = await RegistrationService.get_event_registrations(eventId);
+		const registrations = await RegistrationService.get_event_registrations(eventId, {
+			includeCancelled: false,
+		});
 		return res.json(registrations);
 	} catch (e) {
 		console.error("getEventRegistrations error:", e);

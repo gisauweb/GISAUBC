@@ -353,7 +353,8 @@ export const cancelOutcome = (
   return { ok: true, refundNeeded: needsRefund(r) };
 };
 
-const ISO_OFFSET_RE = /(Z|[+-]\d{2}:\d{2})$/;
+const ISO_OFFSET_RE =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
 export const isIsoWithOffset = (s: unknown): s is string =>
-  typeof s === "string" && ISO_OFFSET_RE.test(s);
+  typeof s === "string" && ISO_OFFSET_RE.test(s) && !Number.isNaN(Date.parse(s));

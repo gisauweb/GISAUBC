@@ -79,6 +79,11 @@ describe("isIsoWithOffset", () => {
   it("accepts explicit offset", () => {
     assert.equal(isIsoWithOffset("2026-12-01T18:00:00-08:00"), true);
   });
+
+  it("rejects strings that only end like an offset", () => {
+    assert.equal(isIsoWithOffset("garbage+08:00"), false);
+    assert.equal(isIsoWithOffset("2026-13-45T99:00Z"), false);
+  });
 });
 
 describe("validateQuestions", () => {
@@ -133,6 +138,30 @@ describe("validateQuestions", () => {
       { id: "c", label: "C", type: "checkboxes", required: true, options: ["a", "a"] },
     ]);
     assert.equal(dup.ok, false);
+  });
+});
+
+describe("validateQuestions limits", () => {
+  it("rejects options on short_text", () => {
+    const r = validateQuestions([
+      { id: "a", label: "A", type: "short_text", required: true, options: ["x"] },
+    ]);
+    assert.equal(r.ok, false);
+  });
+
+  it("rejects 201-char label and 101-char option", () => {
+    const longLabel = validateQuestions([
+      { id: "a", label: "x".repeat(201), type: "short_text", required: true },
+    ]);
+    assert.equal(longLabel.ok, false);
+    const longOption = validateQuestions([
+      { id: "a", label: "A", type: "select", required: true, options: ["y".repeat(101)] },
+    ]);
+    assert.equal(longOption.ok, false);
+    const edge = validateQuestions([
+      { id: "a", label: "x".repeat(200), type: "select", required: true, options: ["y".repeat(100)] },
+    ]);
+    assert.equal(edge.ok, true);
   });
 });
 
@@ -192,6 +221,14 @@ describe("validateAnswers", () => {
     assert.equal(result.ok, false);
     if (result.ok) return;
     assert.deepEqual(result.errors, [{ questionId: "opt-note", message: "must be a string" }]);
+  });
+});
+
+describe("validateAnswers long_text", () => {
+  const qs: RegistrationQuestion[] = [{ id: "t", label: "T", type: "long_text", required: true }];
+  it("rejects over 2000 chars, accepts 2000", () => {
+    assert.equal(validateAnswers(qs, { t: "a".repeat(2001) }).ok, false);
+    assert.equal(validateAnswers(qs, { t: "a".repeat(2000) }).ok, true);
   });
 });
 

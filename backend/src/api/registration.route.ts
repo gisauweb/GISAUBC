@@ -25,7 +25,7 @@ router.get("/:eventId", requireAuth, requireAdmin, RegistrationController.getEve
 /**
  * POST /registrations
  * Register the authenticated user for an event.
- * Body: { eventId: number, paymentIntentId?: string }
+ * Body: { eventId, firstName, lastName, studentId?, paymentMethod?, paymentProofUrl?, answers? }
  */
 router.post(
   "/",
