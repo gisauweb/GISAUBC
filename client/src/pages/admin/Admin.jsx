@@ -4,8 +4,10 @@ import supabase from 'libs/supabaseClient';
 import { useEffect, useRef, useState } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import AdminDashboard from './AdminDashboard';
+import AdminEvents from './AdminEvents';
 import AdminLayout from './AdminLayout';
 import AdminMembers from './AdminMembers';
+import AdminRegistrations from './AdminRegistrations';
 import AdminSignIn from './AdminSignIn';
 import AdminCashPayments from './AdminCashPayments';
 
@@ -135,8 +137,8 @@ export default function AdminApp() {
 				<Route index element={<AdminDashboard profile={profile} />} />
 				<Route path='members' element={<AdminMembers token={token} />} />
 				<Route path='cash' element={<AdminCashPayments token={token} />} />
-				<Route path='events' element={<ComingSoon page='Events & Rantangan' />} />
-				<Route path='registrations' element={<ComingSoon page='Event Registrations' />} />
+				<Route path='events' element={<AdminEvents token={token} />} />
+				<Route path='registrations' element={<AdminRegistrations token={token} />} />
 				<Route path='existing' element={<ComingSoon page='Existing Members' />} />
 				<Route path='merch' element={<ComingSoon page='Merch' />} />
 			</Routes>
