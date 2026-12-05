@@ -1,12 +1,12 @@
 import { Resend } from "resend";
+import { escapeHtml } from "../emails/escapeHtml.js";
+import {
+  cancellationEmail,
+  type CancellationContent,
+  type RegistrationContent,
+  registrationEmail,
+} from "../emails/eventRegistrationHtml.js";
 import { WELCOME_MEMBERSHIP_HTML } from "../emails/welcomeMembershipHtml.js";
-
-const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 
 const buildWelcomeText = (firstName: string, appUrl: string): string =>
   [
@@ -84,3 +84,63 @@ export const sendWelcomeEmail = async (input: {
     throw new Error(error.message);
   }
 };
+
+type SendResult = { error: { name: string; message: string } | null };
+
+export const sendWithRetry = async (
+  send: () => Promise<SendResult>,
+  delayMs = 1000
+): Promise<void> => {
+  let result = await send();
+  if (result.error?.name === "rate_limit_exceeded") {
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+    result = await send();
+  }
+  if (result.error) {
+    throw new Error(result.error.message);
+  }
+};
+
+const logoUrlFromEnv = (): string =>
+  process.env.MAIL_LOGO_URL || "https://gisaubc.com/emails/gisau-logo.png";
+
+const sendEventEmail = async (
+  label: string,
+  to: string,
+  message: { subject: string; html: string; text: string }
+): Promise<boolean> => {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.MAIL_FROM;
+
+  if (!apiKey || !from) {
+    console.warn(`${label} skipped: RESEND_API_KEY or MAIL_FROM is not set`);
+    return false;
+  }
+
+  const replyTo = process.env.MAIL_REPLY_TO || "contact.gisau@gmail.com";
+  const resend = new Resend(apiKey);
+  await sendWithRetry(() =>
+    resend.emails.send({ from, replyTo, to, ...message })
+  );
+  return true;
+};
+
+export const sendEventRegistrationEmail = async ({
+  to,
+  ...content
+}: RegistrationContent & { to: string }): Promise<boolean> =>
+  sendEventEmail(
+    "Event registration email",
+    to,
+    registrationEmail(content, logoUrlFromEnv())
+  );
+
+export const sendEventCancellationEmail = async ({
+  to,
+  ...content
+}: CancellationContent & { to: string }): Promise<boolean> =>
+  sendEventEmail(
+    "Event cancellation email",
+    to,
+    cancellationEmail(content, logoUrlFromEnv())
+  );

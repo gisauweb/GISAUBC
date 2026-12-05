@@ -1,6 +1,6 @@
 /** Compiled into dist so Vercel does not need a copied .html file. */
-const FONT = "'Helvetica Neue',Helvetica,Arial,sans-serif";
-const CREAM = "#FFFEF9";
+export const FONT = "'Helvetica Neue',Helvetica,Arial,sans-serif";
+export const CREAM = "#FFFEF9";
 
 const icon = (file: string, size: number): string =>
   `<img src="{{ASSET_BASE}}/icons/${file}" alt="" width="${size}" height="${size}" style="display:block;width:${size}px;height:${size}px;border:0;outline:none;text-decoration:none;" />`;

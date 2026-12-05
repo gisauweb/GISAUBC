@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import * as AuthService from "../services/auth.js";
 import { parseMarketingOptIn } from "../services/contacts.js";
+import { isOwnProofUrl } from "../services/paymentProof.js";
 
 const VALID_PAYMENT_METHODS = new Set(["cash", "interac"]);
 
@@ -84,14 +85,9 @@ export async function register(req: Request, res: Response) {
 	} else if (paymentMethod === "interac") {
 		hasPayed = true;
 		resolvedPaymentStatus = "paid_interac";
-		// Reject proof URLs that don't originate from our own Supabase storage bucket
-		if (paymentProofUrl) {
-			// SUPABASE_URL includes /auth/v1 — extract just the base origin (https://xxx.supabase.co)
-			const supabaseOrigin = new URL(process.env.SUPABASE_URL!).origin;
-			const expectedPrefix = `${supabaseOrigin}/storage/v1/object/public/payment_proofs/`;
-			if (!paymentProofUrl.startsWith(expectedPrefix)) {
-				return res.status(400).json({ error: "Invalid proof of payment URL" });
-			}
+		// Reject proof URLs outside the user's own folder in our storage bucket
+		if (paymentProofUrl && !isOwnProofUrl(paymentProofUrl, userId, process.env.SUPABASE_URL!)) {
+			return res.status(400).json({ error: "Invalid proof of payment URL" });
 		}
 	}
 

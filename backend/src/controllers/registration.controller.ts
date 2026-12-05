@@ -1,110 +1,258 @@
 import type { Request, Response } from "express";
+import type { PaymentMethod } from "../emails/eventRegistrationHtml.js";
+import { sendEventCancellationEmail, sendEventRegistrationEmail } from "../services/mail.js";
 import * as RegistrationService from "../services/registration.js";
+import type { AdminPatch, EventRegistration, WalkInInput } from "../services/registration.js";
+import { parseId, toHttpError } from "./registrationErrors.js";
 
-/**
- * POST /api/v1/registrations
- * Register the authenticated user for an event.
- * Interim: Task 5 rewrites this controller (validation, error map, emails).
- */
+type Event = { title: string; date: Date; location: string };
+
+const fail = (res: Response, err: unknown, label: string) => {
+	const { status, body } = toHttpError(err);
+	if (status === 500) console.error(`${label} error:`, err);
+	return res.status(status).json(body);
+};
+
+const failCode = (res: Response, code = "BAD_REQUEST") => fail(res, new Error(code), "");
+
+const str = (v: unknown): v is string => typeof v === "string";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const optStr = (v: unknown) => v === undefined || v === null || str(v);
+
+const confirmationEmail = (reg: EventRegistration, ev: Event) =>
+	sendEventRegistrationEmail({
+		to: reg.email!,
+		firstName: reg.firstName,
+		eventTitle: ev.title,
+		eventDate: ev.date,
+		location: ev.location,
+		amountDue: reg.amountDue,
+		paymentMethod: reg.paymentMethod as PaymentMethod,
+	});
+
+export async function getMyRegistrations(req: Request, res: Response) {
+	try {
+		return res.json(await RegistrationService.get_user_registrations(req.user!.sub));
+	} catch (e) {
+		return fail(res, e, "getMyRegistrations");
+	}
+}
+
+export async function getQuote(req: Request, res: Response) {
+	const eventId = parseId(req.params.eventId);
+	if (!eventId) return failCode(res);
+	try {
+		return res.json(await RegistrationService.get_quote(req.user!.sub, eventId));
+	} catch (e) {
+		return fail(res, e, "getQuote");
+	}
+}
+
 export async function registerForEvent(req: Request, res: Response) {
-	const userId = req.user!.sub;
 	const email = req.user!.email;
-	const { eventId, firstName, lastName, studentId, paymentMethod, paymentProofUrl, answers } =
-		req.body;
-
-	if (typeof eventId !== "number" || !email) {
-		return res.status(400).json({ error: "eventId must be a number" });
+	const b = req.body ?? {};
+	const eventId = parseId(b.eventId);
+	if (!eventId || !email) return failCode(res);
+	if (!["firstName", "lastName", "studentId", "paymentProofUrl"].every((k) => optStr(b[k]))) {
+		return failCode(res);
 	}
 
+	let registration: EventRegistration;
 	try {
-		const registration = await RegistrationService.register_for_event({
-			userId,
+		registration = await RegistrationService.register_for_event({
+			userId: req.user!.sub,
 			email,
 			eventId,
-			firstName,
-			lastName,
-			studentId: studentId ?? null,
-			paymentMethod: paymentMethod ?? null,
-			paymentProofUrl: paymentProofUrl ?? null,
-			answers: answers ?? {},
+			firstName: b.firstName ?? "",
+			lastName: b.lastName ?? "",
+			studentId: b.studentId ?? null,
+			paymentMethod: b.paymentMethod ?? null,
+			paymentProofUrl: b.paymentProofUrl ?? null,
+			answers: b.answers ?? {},
 		});
-		return res.status(201).json(registration);
-	} catch (e: any) {
-		if (e.message === "EVENT_NOT_FOUND") {
-			return res.status(404).json({ error: "Event not found" });
-		}
-		if (e.message === "MEMBER_ONLY") {
-			return res.status(403).json({ error: "This event is for GISAU members only" });
-		}
-		if (e.message === "ALREADY_REGISTERED") {
-			return res.status(409).json({ error: "Already registered for this event" });
-		}
-		if (e.message === "EVENT_FULL") {
-			return res.status(409).json({ error: "Event is at full capacity" });
-		}
-		console.error("registerForEvent error:", e);
-		return res.status(500).json({ error: "Server error" });
+	} catch (e) {
+		return fail(res, e, "registerForEvent");
 	}
+
+	// Awaited: Vercel can freeze the function once the response is sent.
+	try {
+		const row = await RegistrationService.get_registration_with_event(registration.id);
+		if (row && (await confirmationEmail(registration, row.event))) {
+			await RegistrationService.mark_confirmation_sent(registration.id);
+		}
+	} catch (e) {
+		console.error("registerForEvent confirmation email failed:", e);
+	}
+	return res.status(201).json(registration);
 }
 
-/**
- * DELETE /api/v1/registrations/:eventId
- * Cancel the authenticated user's registration for an event.
- */
 export async function cancelRegistration(req: Request, res: Response) {
-	const userId = req.user!.sub;
-	const eventId = Number(req.params.eventId);
+	const eventId = parseId(req.params.eventId);
+	if (!eventId) return failCode(res);
 
-	if (Number.isNaN(eventId)) {
-		return res.status(400).json({ error: "Invalid eventId" });
+	let result: Awaited<ReturnType<typeof RegistrationService.cancel_registration>>;
+	try {
+		result = await RegistrationService.cancel_registration(req.user!.sub, eventId);
+	} catch (e) {
+		return fail(res, e, "cancelRegistration");
 	}
 
+	const { registration, refundNeeded } = result;
 	try {
-		const result = await RegistrationService.cancel_registration(userId, eventId);
-		return res.json(result.registration);
-	} catch (e: any) {
-		if (e.message === "REGISTRATION_NOT_FOUND") {
-			return res.status(404).json({ error: "No active registration found for this event" });
+		const row = registration.email
+			? await RegistrationService.get_registration_with_event(registration.id)
+			: null;
+		if (row) {
+			await sendEventCancellationEmail({
+				to: registration.email!,
+				firstName: registration.firstName,
+				eventTitle: row.event.title,
+				eventDate: row.event.date,
+				amountDue: registration.amountDue,
+				refundNeeded,
+			});
 		}
-		console.error("cancelRegistration error:", e);
-		return res.status(500).json({ error: "Server error" });
-	}
-}
-
-/**
- * GET /api/v1/registrations/me
- * Get all confirmed registrations for the authenticated user.
- */
-export async function getMyRegistrations(req: Request, res: Response) {
-	const userId = req.user!.sub;
-
-	try {
-		const registrations = await RegistrationService.get_user_registrations(userId);
-		return res.json(registrations);
 	} catch (e) {
-		console.error("getMyRegistrations error:", e);
-		return res.status(500).json({ error: "Server error" });
+		console.error("cancelRegistration email failed:", e);
 	}
+	return res.json({ registration, refundNeeded });
 }
 
-/**
- * GET /api/v1/registrations/:eventId
- * Get all confirmed registrations for an event. Admin only.
- */
 export async function getEventRegistrations(req: Request, res: Response) {
-	const eventId = Number(req.params.eventId);
-
-	if (Number.isNaN(eventId)) {
-		return res.status(400).json({ error: "Invalid eventId" });
-	}
-
+	const eventId = parseId(req.params.eventId);
+	if (!eventId) return failCode(res);
 	try {
-		const registrations = await RegistrationService.get_event_registrations(eventId, {
-			includeCancelled: false,
-		});
-		return res.json(registrations);
+		return res.json(
+			await RegistrationService.get_event_registrations(eventId, {
+				includeCancelled: req.query.includeCancelled === "1",
+			}),
+		);
 	} catch (e) {
-		console.error("getEventRegistrations error:", e);
-		return res.status(500).json({ error: "Server error" });
+		return fail(res, e, "getEventRegistrations");
+	}
+}
+
+const REFUND_FILTERS = ["requested", "refunded", "declined", "all"] as const;
+
+export async function getRefunds(req: Request, res: Response) {
+	const status = req.query.status ?? "requested";
+	const filter = REFUND_FILTERS.find((s) => s === status);
+	if (!filter) return failCode(res);
+	try {
+		return res.json(await RegistrationService.get_refunds(filter));
+	} catch (e) {
+		return fail(res, e, "getRefunds");
+	}
+}
+
+const PAYMENT_STATUSES = ["unpaid", "paid_interac", "paid_cash"] as const;
+const REFUND_ACTIONS = ["refunded", "declined", "reopen"] as const;
+
+const parsePatch = (b: any): AdminPatch | null => {
+	const patch: AdminPatch = {};
+	if (b.paymentStatus !== undefined) {
+		if (!PAYMENT_STATUSES.includes(b.paymentStatus)) return null;
+		patch.paymentStatus = b.paymentStatus;
+	}
+	if (b.amountDue !== undefined) {
+		if (!str(b.amountDue) && typeof b.amountDue !== "number") return null;
+		patch.amountDue = String(b.amountDue);
+	}
+	if (b.checkedIn !== undefined) {
+		if (typeof b.checkedIn !== "boolean") return null;
+		patch.checkedIn = b.checkedIn;
+	}
+	if (b.status !== undefined) {
+		if (b.status !== "confirmed" && b.status !== "cancelled") return null;
+		patch.status = b.status;
+	}
+	if (b.refund !== undefined) {
+		const r = b.refund;
+		if (!r || !REFUND_ACTIONS.includes(r.action) || !optStr(r.note)) return null;
+		patch.refund = { action: r.action, ...(str(r.note) && { note: r.note }) };
+	}
+	return Object.keys(patch).length ? patch : null;
+};
+
+export async function adminUpdateRegistration(req: Request, res: Response) {
+	const id = parseId(req.params.id);
+	const patch = parsePatch(req.body ?? {});
+	if (!id || !patch) return failCode(res);
+	try {
+		return res.json(
+			await RegistrationService.admin_update_registration(req.user!.sub, id, patch),
+		);
+	} catch (e) {
+		return fail(res, e, "adminUpdateRegistration");
+	}
+}
+
+const WALK_IN_METHODS = ["free", "cash", "interac"] as const;
+
+const parseWalkIn = (b: any): WalkInInput | null => {
+	const eventId = parseId(b.eventId);
+	if (!eventId || !WALK_IN_METHODS.includes(b.paymentMethod) || typeof b.paid !== "boolean") {
+		return null;
+	}
+	const base = { eventId, paymentMethod: b.paymentMethod, paid: b.paid };
+	if (b.kind === "member") {
+		return str(b.memberUserId) && UUID.test(b.memberUserId) ? { kind: "member", ...base, memberUserId: b.memberUserId } : null;
+	}
+	if (b.kind === "guest") {
+		if (!str(b.firstName) || !str(b.lastName) || !optStr(b.email) || !optStr(b.studentId)) {
+			return null;
+		}
+		if (str(b.email) && b.email.trim() && !EMAIL.test(b.email.trim())) return null;
+		return {
+			kind: "guest",
+			...base,
+			firstName: b.firstName,
+			lastName: b.lastName,
+			...(str(b.email) && { email: b.email }),
+			...(str(b.studentId) && { studentId: b.studentId }),
+			...(b.allowMembersOnly === true && { allowMembersOnly: true }),
+		};
+	}
+	return null;
+};
+
+// No email for walk-ins: they're at the door and guests may have none.
+export async function addWalkIn(req: Request, res: Response) {
+	const input = parseWalkIn(req.body ?? {});
+	if (!input) return failCode(res);
+	try {
+		const reg = await RegistrationService.add_walk_in(req.user!.sub, input);
+		return res.status(201).json(reg);
+	} catch (e) {
+		return fail(res, e, "addWalkIn");
+	}
+}
+
+export async function resendConfirmation(req: Request, res: Response) {
+	const id = parseId(req.params.id);
+	if (!id) return failCode(res);
+	try {
+		const row = await RegistrationService.get_registration_with_event(id);
+		if (!row) return failCode(res, "REGISTRATION_NOT_FOUND");
+		if (row.reg.status !== "confirmed") return failCode(res, "REGISTRATION_NOT_FOUND");
+		if (!row.reg.email) return failCode(res, "NO_EMAIL");
+
+		let sent: boolean;
+		try {
+			sent = await confirmationEmail(row.reg, row.event);
+		} catch (e) {
+			console.error("resendConfirmation email failed:", e);
+			return res.status(502).json({ error: "Email provider failed. Try again.", code: "EMAIL_FAILED" });
+		}
+		if (!sent) {
+			return res
+				.status(503)
+				.json({ error: "Email isn't configured on the server", code: "EMAIL_NOT_CONFIGURED" });
+		}
+		await RegistrationService.mark_confirmation_sent(id);
+		return res.json({ sent: true });
+	} catch (e) {
+		return fail(res, e, "resendConfirmation");
 	}
 }

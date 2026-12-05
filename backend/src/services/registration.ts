@@ -724,3 +724,23 @@ export const add_walk_in = async (
 		throw e;
 	}
 };
+
+export const get_registration_with_event = async (id: number) => {
+	const [row] = await db
+		.select({
+			reg: eventRegistrations,
+			event: { title: posts.title, date: posts.date, location: posts.location },
+		})
+		.from(eventRegistrations)
+		.innerJoin(posts, eq(posts.id, eventRegistrations.eventId))
+		.where(eq(eventRegistrations.id, id))
+		.limit(1);
+	return row ?? null;
+};
+
+export const mark_confirmation_sent = async (id: number): Promise<void> => {
+	await db
+		.update(eventRegistrations)
+		.set({ confirmationEmailSentAt: new Date() })
+		.where(eq(eventRegistrations.id, id));
+};
