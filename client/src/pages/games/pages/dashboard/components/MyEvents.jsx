@@ -25,10 +25,12 @@ function Status({ row, name }) {
 	return 'Cancelled';
 }
 
-export default function MyEvents({ account, token }) {
+export default function MyEvents({ account, token, hideWhenEmpty = false }) {
 	const { registrations, loading, error, mutate } = useMyRegistrations(token);
 	const [cancelTarget, setCancelTarget] = useState(null);
-	const name = `${account.firstName} ${account.lastName}`;
+	const name = `${account.firstName} ${account.lastName}`.trim();
+
+	if (hideWhenEmpty && (loading || error || !registrations?.length)) return null;
 
 	return (
 		<div className='bg-games-box rounded-2xl w-full p-6 sm:p-8'>

@@ -179,13 +179,34 @@ export async function adminUpdateRegistration(req: Request, res: Response) {
 	const id = parseId(req.params.id);
 	const patch = parsePatch(req.body ?? {});
 	if (!id || !patch) return failCode(res);
+	let updated: EventRegistration;
+	let wasConfirmed = false;
 	try {
-		return res.json(
-			await RegistrationService.admin_update_registration(req.user!.sub, id, patch),
-		);
+		wasConfirmed = (await RegistrationService.get_registration_with_event(id))?.reg.status === "confirmed";
+		updated = await RegistrationService.admin_update_registration(req.user!.sub, id, patch);
 	} catch (e) {
 		return fail(res, e, "adminUpdateRegistration");
 	}
+
+	// Awaited: Vercel can freeze the function once the response is sent.
+	if (wasConfirmed && updated.status === "cancelled" && updated.email) {
+		try {
+			const row = await RegistrationService.get_registration_with_event(id);
+			if (row) {
+				await sendEventCancellationEmail({
+					to: updated.email,
+					firstName: updated.firstName,
+					eventTitle: row.event.title,
+					eventDate: row.event.date,
+					amountDue: updated.amountDue,
+					refundNeeded: updated.refundStatus !== "none",
+				});
+			}
+		} catch (e) {
+			console.error("adminUpdateRegistration cancellation email failed:", e);
+		}
+	}
+	return res.json(updated);
 }
 
 const WALK_IN_METHODS = ["free", "cash", "interac"] as const;

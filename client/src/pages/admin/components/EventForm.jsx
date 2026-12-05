@@ -118,7 +118,14 @@ export default function EventForm({ post, save, onClose, onSaved }) {
 			<div className='flex-1 overflow-y-auto px-5 py-4 space-y-4'>
 				{creating && (
 					<Field label='Type' error={errors.type}>
-						<select {...bind('type')} className={`${input} bg-white`}>
+						<select
+							value={form.type}
+							onChange={(e) => {
+								set('type', e.target.value);
+								set('registrationMode', e.target.value === 'event' ? 'internal' : 'external');
+							}}
+							className={`${input} bg-white`}
+						>
 							<option value='event'>Event</option>
 							<option value='rantangan'>Rantangan</option>
 						</select>

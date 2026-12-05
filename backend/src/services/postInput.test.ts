@@ -55,7 +55,7 @@ describe("validatePostInput", () => {
   });
   it("validates prices", () => {
     for (const p of ["10", "10.5", "10.50", null]) assert.ok(patch({ priceMember: p }).ok, String(p));
-    for (const p of ["-1", "10.123", "abc", 10]) assert.ok(fieldErr({ priceMember: p }, "priceMember"), String(p));
+    for (const p of ["-1", "10.123", "abc", 10, "123456789"]) assert.ok(fieldErr({ priceMember: p }, "priceMember"), String(p));
   });
   it("validates capacity", () => {
     for (const c of [null, 1]) assert.ok(patch({ capacity: c }).ok);

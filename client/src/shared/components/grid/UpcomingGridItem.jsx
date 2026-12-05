@@ -82,7 +82,7 @@ export default function UpcomingGridItem({ item }) {
 				<div className='flex flex-col lg:flex-row lg:items-center space-y-6 lg:space-y-0 lg:space-x-3'>
 					{isEvent ? (
 						<>
-							{gated ? (
+							{action.kind === 'none' ? null : gated ? (
 								<div className='flex flex-col gap-2'>
 									<Button
 										text='Members Only — Sign In'

@@ -28,7 +28,7 @@ export type PostInputResult =
   | { ok: false; details: Record<string, string> };
 
 const REQUIRED_ON_CREATE = ["title", "date", "location", "type", "coverImage"] as const;
-const PRICE_RE = /^\d+(\.\d{1,2})?$/;
+const PRICE_RE = /^\d{1,8}(\.\d{1,2})?$/;
 
 const str = (max: number, nullable: boolean) => (v: unknown) =>
   v === null && nullable

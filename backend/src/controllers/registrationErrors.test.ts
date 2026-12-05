@@ -10,6 +10,7 @@ describe("toHttpError", () => {
     assert.equal(toHttpError(new Error("CLOSED")).status, 403);
     assert.equal(toHttpError(new Error("REFUND_ALREADY_RESOLVED")).status, 409);
     assert.equal(toHttpError(new Error("INVALID_NAME")).status, 400);
+    assert.equal(toHttpError(new Error("NOT_ACTIVE")).status, 409);
   });
 
   it("includes details for INVALID_ANSWERS", () => {

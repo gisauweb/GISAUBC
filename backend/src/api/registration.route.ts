@@ -1,14 +1,14 @@
 import express from "express";
 import * as RegistrationController from "../controllers/registration.controller.js";
 import { requireAdmin, requireAuth } from "../middleware.js";
-import { authReadLimiter, registrationWriteLimiter } from "../rateLimits.js";
+import { registrationReadLimiter, registrationWriteLimiter } from "../rateLimits.js";
 
 const router = express.Router();
 const admin = [requireAuth, requireAdmin];
 
 // Specific paths come before /:eventId.
-router.get("/me", requireAuth, authReadLimiter, RegistrationController.getMyRegistrations);
-router.get("/quote/:eventId", requireAuth, authReadLimiter, RegistrationController.getQuote);
+router.get("/me", requireAuth, registrationReadLimiter, RegistrationController.getMyRegistrations);
+router.get("/quote/:eventId", requireAuth, registrationReadLimiter, RegistrationController.getQuote);
 router.post("/", requireAuth, registrationWriteLimiter, RegistrationController.registerForEvent);
 
 router.get("/admin/event/:eventId", ...admin, RegistrationController.getEventRegistrations);

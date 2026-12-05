@@ -70,13 +70,16 @@ function SignupForm({ post, quote, session, profile, token, onDone }) {
 			quote.questions.map((q) => [q.id, v[`q_${q.id}`]]).filter(([, a]) => a !== '' && a.length !== 0),
 		);
 		try {
+			// The token captured at page load may have expired while the form was open.
+			const { data } = await supabase.auth.getSession();
+			const freshToken = data.session?.access_token ?? token;
 			let paymentProofUrl = proofUrl;
 			if (needsProof && !paymentProofUrl) {
 				paymentProofUrl = await uploadEventProof(proofFile, session.user.id, post.id);
 				setProofUrl(paymentProofUrl);
 			}
 			onDone(
-				await signUp(token, {
+				await signUp(freshToken, {
 					eventId: post.id,
 					firstName: v.firstName,
 					lastName: v.lastName,
@@ -179,7 +182,7 @@ function Success({ registration: r }) {
 			{r.paymentMethod === 'cash' && (
 				<Notice>Bring {money(Number(r.amountDue))} in cash. Your spot is held, but you&apos;ll pay at the door.</Notice>
 			)}
-			<p className='text-gray-700'>A confirmation email is on its way.</p>
+			<p className='text-gray-700'>A confirmation email should arrive shortly.</p>
 			<Link to='/app' className='text-primary font-semibold underline'>
 				See it under My Events
 			</Link>

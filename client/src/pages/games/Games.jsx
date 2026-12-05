@@ -5,6 +5,7 @@ import MembershipClosed from 'pages/members/MembershipClosed';
 import { useEffect, useRef, useState } from 'react';
 import ComingSoon from './pages/ComingSoon';
 import Dashboard from './pages/dashboard/Dashboard';
+import MyEvents from './pages/dashboard/components/MyEvents';
 import Settings from './pages/settings/Settings';
 import Sidebar from './pages/Sidebar/Sidebar';
 import SignIn from './SignIn';
@@ -15,6 +16,7 @@ export default function Games() {
 	const [currentPage, setCurrentPage] = useState('Dashboard');
 	const [profile, setProfile] = useState(null);
 	const [avatarUrl, setAvatarUrl] = useState(null);
+	const [googleName, setGoogleName] = useState('');
 	const [token, setToken] = useState(null);
 	const [sidebarOpen, setSidebarOpen] = useState(false);
 	const isRefreshing = useRef(false);   // guard: only one fetch at a time
@@ -54,6 +56,8 @@ export default function Games() {
 				return;
 			}
 
+			const meta = session.user.user_metadata;
+			setGoogleName(meta?.full_name ?? meta?.name ?? '');
 			setAvatarUrl(session.user.user_metadata?.avatar_url ?? session.user.user_metadata?.picture ?? null);
 
 			const accessToken = session.access_token;
@@ -143,6 +147,12 @@ export default function Games() {
 						<div className='animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4'></div>
 						<p className='text-gray-600 font-medium'>Verifying account...</p>
 					</div>
+				</div>
+			)}
+
+			{email && registered === false && (
+				<div className='max-w-2xl mx-auto px-4 pt-6'>
+					<MyEvents account={{ firstName: googleName, lastName: '' }} token={token} hideWhenEmpty />
 				</div>
 			)}
 

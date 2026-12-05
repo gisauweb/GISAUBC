@@ -36,3 +36,13 @@ export const registrationWriteLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many attempts, please try again later." },
 });
+
+// shortcut: per-user so campus NAT users don't share a budget; memory store, approximate on Vercel.
+export const registrationReadLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  keyGenerator: (req) => req.user!.sub,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests, please try again later." },
+});

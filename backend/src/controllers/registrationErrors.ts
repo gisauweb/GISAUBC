@@ -17,6 +17,7 @@ const MAP: Record<string, [number, string]> = {
     "This event has already started, so it can't be cancelled online. Email finance.gisau@gmail.com",
   ],
   REGISTRATION_NOT_FOUND: [404, "No active signup found"],
+  NOT_ACTIVE: [409, "This signup is cancelled"],
   MEMBER_NOT_FOUND: [404, "No current-year member found"],
   REFUND_NOT_APPLICABLE: [409, "This signup has no refund to process"],
   REFUND_NOTE_REQUIRED: [400, "Add a note explaining why the refund was declined"],

@@ -37,6 +37,7 @@ function EventCards({ data }) {
 						<p className='text-sm bg-bg-cream w-fit px-3 py-1 rounded-md'>{data.location}</p>
 					</div>
 				</div>
+				{action.kind !== 'none' && (
 				<div className='relative w-full sm:w-6/12 mt-5 sm:mt-0' onClick={handleClick}>
 					<Button
 						text={
@@ -52,6 +53,7 @@ function EventCards({ data }) {
 					/>
 					{spots && <p className='text-sm text-gray-500 mt-1'>{spots}</p>}
 				</div>
+				)}
 			</div>
 		</div>
 	);

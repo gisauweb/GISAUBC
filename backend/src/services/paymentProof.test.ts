@@ -46,6 +46,10 @@ describe("isOwnProofUrl", () => {
     assert.equal(isOwnProofUrl(`${base}a\\b.png`, userId, supabaseUrl), false);
   });
 
+  it("rejects percent-encoding", () => {
+    assert.equal(isOwnProofUrl(`${base}%2e%2e/x.png`, userId, supabaseUrl), false);
+  });
+
   it("rejects non-string", () => {
     assert.equal(isOwnProofUrl(42, userId, supabaseUrl), false);
   });

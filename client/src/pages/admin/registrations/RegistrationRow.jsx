@@ -101,6 +101,7 @@ export default function RegistrationRow({ r, event, token, patch }) {
 			<div className='flex flex-wrap items-center gap-1.5 mt-2'>
 				<Flags r={r} event={event} onMemberPrice={(price) => run({ amountDue: price })} />
 				{r.isWalkIn && <Badge tone='blue'>Walk-in</Badge>}
+				{r.email && !r.isWalkIn && !r.confirmationEmailSentAt && <Badge tone='amber'>Not emailed</Badge>}
 				{r.refundStatus !== 'none' && (
 					<Badge tone={r.refundStatus === 'requested' ? 'amber' : 'gray'}>{REFUND_LABEL[r.refundStatus]}</Badge>
 				)}

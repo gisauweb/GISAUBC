@@ -522,6 +522,13 @@ export const admin_update_registration = async (
 			const now = new Date();
 			const set: Partial<EventRegistration> = { updatedAt: now };
 
+			if (
+				row.status === "cancelled" &&
+				(patch.paymentStatus !== undefined || patch.checkedIn !== undefined || patch.amountDue !== undefined)
+			) {
+				fail("NOT_ACTIVE");
+			}
+
 			if (patch.paymentStatus !== undefined) {
 				set.paymentStatus = patch.paymentStatus;
 				const paid = patch.paymentStatus !== "unpaid";
@@ -581,7 +588,11 @@ export const admin_update_registration = async (
 					set.refundResolvedBy = null;
 					set.refundNote = null;
 					if (row.paymentStatus === "refunded") {
-						set.paymentStatus = row.paymentMethod === "cash" ? "paid_cash" : "paid_interac";
+						set.paymentStatus = !row.paymentConfirmedAt
+							? "unpaid"
+							: row.paymentMethod === "cash"
+								? "paid_cash"
+								: "paid_interac";
 					}
 				} else {
 					if (action === "declined" && !note) fail("REFUND_NOTE_REQUIRED");
