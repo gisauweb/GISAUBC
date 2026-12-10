@@ -2,17 +2,11 @@ import cors from "cors";
 import "dotenv/config";
 import express, { Router } from "express";
 import auth from "./api/auth.route.js";
-import * as AuthController from "./controllers/auth.controller.js";
-import { requireAuth } from "./middleware.js";
 import member from "./api/member.route.js";
 import merch from "./api/merch.route.js";
 import post from "./api/post.route.js";
 import registration from "./api/registration.route.js";
-import {
-  authReadLimiter,
-  generalLimiter,
-  sensitiveLimiter,
-} from "./rateLimits.js";
+import { authReadLimiter, generalLimiter } from "./rateLimits.js";
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -21,8 +15,7 @@ const port = process.env.PORT || 3000;
 // express-rate-limit does not throw ERR_ERL_UNEXPECTED_X_FORWARDED_FOR.
 app.set("trust proxy", 1);
 
-app.use(generalLimiter);
-
+// cors first, so the browser can read 429 responses
 app.use(
   cors({
     origin: `${process.env.CLIENT_ORIGIN}`,
@@ -31,13 +24,13 @@ app.use(
   })
 );
 
+app.use(generalLimiter);
+
 app.use(express.json());
 
 const api = Router();
 api.use("/posts", post);
-// /auth/me is registered directly here — bypasses the sensitive limiter entirely
-api.get("/auth/me", authReadLimiter, requireAuth, AuthController.me);
-api.use("/auth", sensitiveLimiter, auth);   // register, google, callback — strict limit
+api.use("/auth", auth);
 api.use("/members", authReadLimiter, member);
 api.use("/merch", merch);
 api.use("/registrations", registration);
