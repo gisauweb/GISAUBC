@@ -55,14 +55,6 @@ export type RegisterInput = {
   yearOfStudy: string;
   recommendation?: string;
   paymentMethod: string;
-  hasPayed: boolean;
-  paymentStatus:
-    | "unpaid"
-    | "paid_card"
-    | "paid_cash"
-    | "paid_interac"
-    | "paid_existing_member"
-    | "refunded";
   paymentProofUrl?: string;
   totalPrice: string;
   merch?: string[];
@@ -121,8 +113,9 @@ export const register_user = async (input: RegisterInput): Promise<Profile> => {
         yearOfStudy: input.yearOfStudy,
         recommendation: input.recommendation,
         paymentMethod: input.paymentMethod,
-        hasPayed: input.hasPayed,
-        paymentStatus: input.paymentStatus,
+        // Every signup starts unpaid; an admin confirms cash or Interac later.
+        hasPayed: false,
+        paymentStatus: "unpaid",
         paymentProofUrl: input.paymentProofUrl,
         totalPrice: input.totalPrice,
         marketingOptIn: input.marketingOptIn ?? false,

@@ -63,6 +63,16 @@ export async function register(req: Request, res: Response) {
 		return res.status(400).json({ error: "Invalid payment method" });
 	}
 
+	if (paymentMethod === "interac") {
+		if (!paymentProofUrl) {
+			return res.status(400).json({ error: "Please upload your Interac proof of payment" });
+		}
+		// Reject proof URLs outside the user's own folder in our storage bucket
+		if (!isOwnProofUrl(paymentProofUrl, userId, process.env.SUPABASE_URL!)) {
+			return res.status(400).json({ error: "Invalid proof of payment URL" });
+		}
+	}
+
 	// DB enum only supports 'full' | 'half'; map sem1/sem2 → 'half'
 	const dbMembershipType: "full" | "half" = membershipType === "full" ? "full" : "half";
 	const merchIds: string[] = Array.isArray(merch) ? merch.filter((id: string) => id !== "") : [];
@@ -70,26 +80,6 @@ export async function register(req: Request, res: Response) {
 	// Calculate the authoritative total server-side.
 	const expectedAmountCents = await AuthService.calculateExpectedTotal(membershipType, merchIds);
 	const totalPrice = String(expectedAmountCents / 100);
-
-	let hasPayed = false;
-	let resolvedPaymentStatus:
-		| "unpaid"
-		| "paid_card"
-		| "paid_cash"
-		| "paid_interac"
-		| "paid_existing_member"
-		| "refunded" = "unpaid";
-
-	if (paymentMethod === "cash") {
-		resolvedPaymentStatus = "unpaid"; // cash collected later by admin
-	} else if (paymentMethod === "interac") {
-		hasPayed = true;
-		resolvedPaymentStatus = "paid_interac";
-		// Reject proof URLs outside the user's own folder in our storage bucket
-		if (paymentProofUrl && !isOwnProofUrl(paymentProofUrl, userId, process.env.SUPABASE_URL!)) {
-			return res.status(400).json({ error: "Invalid proof of payment URL" });
-		}
-	}
 
 	try {
 		const profile = await AuthService.register_user({
@@ -103,8 +93,6 @@ export async function register(req: Request, res: Response) {
 			yearOfStudy,
 			recommendation,
 			paymentMethod,
-			hasPayed,
-			paymentStatus: resolvedPaymentStatus,
 			paymentProofUrl: paymentMethod === "interac" ? paymentProofUrl : undefined,
 			totalPrice,
 			merch: merchIds,

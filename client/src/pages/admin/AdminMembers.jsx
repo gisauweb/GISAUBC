@@ -27,6 +27,9 @@ const METHOD_LABELS = {
 	payed: 'Pre-paid Member',
 };
 
+const TO_VERIFY = 'interac_to_verify';
+const interacToVerify = (m) => m.paymentMethod === 'interac' && !m.hasPayed && m.paymentStatus !== 'refunded';
+
 // ── Status Badge ─────────────────────────────────────────────────────────────
 
 function StatusBadge({ status }) {
@@ -113,7 +116,7 @@ function DetailPanel({ member, token, onClose, onSaved }) {
 		setForm((f) => ({ ...f, [field]: value }));
 	};
 
-	const handleSave = async () => {
+	const handleSave = async (overrides) => {
 		setSaving(true);
 		setError(null);
 		setSaved(false);
@@ -138,6 +141,7 @@ function DetailPanel({ member, token, onClose, onSaved }) {
 					hasPayed: form.hasPayed,
 					paymentStatus: form.paymentStatus,
 					totalPrice: form.totalPrice,
+					...overrides,
 				}),
 			});
 			if (!res.ok) {
@@ -146,6 +150,7 @@ function DetailPanel({ member, token, onClose, onSaved }) {
 			}
 			const updated = await res.json();
 			onSaved(updated);
+			setForm(updated);
 			setSaved(true);
 		} catch (e) {
 			setError(e.message);
@@ -261,8 +266,17 @@ function DetailPanel({ member, token, onClose, onSaved }) {
 				{error && <p className='text-red-500 text-sm'>{error}</p>}
 				{saved && <p className='text-green-600 text-sm flex items-center gap-1'>Saved <CheckIcon sx={{ fontSize: 16 }} /></p>}
 				{!error && !saved && <div />}
+				{interacToVerify(member) && (
+					<button
+						onClick={() => handleSave({ hasPayed: true, paymentStatus: 'paid_interac' })}
+						disabled={saving}
+						className='ml-auto mr-2 px-4 py-2 text-sm text-white bg-green-600 rounded-lg hover:opacity-90 disabled:opacity-50'
+					>
+						Confirm Interac payment
+					</button>
+				)}
 				<button
-					onClick={handleSave}
+					onClick={() => handleSave()}
 					disabled={saving}
 					className='px-4 py-2 text-sm text-white bg-primary rounded-lg hover:opacity-90 disabled:opacity-50'
 				>
@@ -303,7 +317,7 @@ export default function AdminMembers({ token }) {
 		try {
 			const params = new URLSearchParams();
 			if (filterYear) params.set('academicYear', filterYear);
-			if (filterStatus) params.set('paymentStatus', filterStatus);
+			if (filterStatus && filterStatus !== TO_VERIFY) params.set('paymentStatus', filterStatus);
 			if (filterType) params.set('membershipType', filterType);
 			if (search) params.set('search', search);
 
@@ -331,6 +345,8 @@ export default function AdminMembers({ token }) {
 		setSelected(updated); // keep panel in sync
 	};
 
+	const shownMembers = filterStatus === TO_VERIFY ? members.filter(interacToVerify) : members;
+
 	return (
 		<div className='flex h-full overflow-hidden'>
 			{/* Left — table */}
@@ -339,7 +355,7 @@ export default function AdminMembers({ token }) {
 				<div className='flex items-center justify-between mb-4 shrink-0'>
 					<div>
 						<h1 className='text-xl font-bold text-gray-900'>Members</h1>
-						<p className='text-gray-500 text-sm mt-0.5'>{members.length} result{members.length !== 1 ? 's' : ''}</p>
+						<p className='text-gray-500 text-sm mt-0.5'>{shownMembers.length} result{shownMembers.length !== 1 ? 's' : ''}</p>
 					</div>
 				</div>
 
@@ -367,6 +383,7 @@ export default function AdminMembers({ token }) {
 					<select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}
 						className='border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary bg-white'>
 						<option value=''>All Statuses</option>
+						<option value={TO_VERIFY}>Interac to verify</option>
 						{PAYMENT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s] ?? s}</option>)}
 					</select>
 					<select value={filterType} onChange={(e) => setFilterType(e.target.value)}
@@ -399,12 +416,12 @@ export default function AdminMembers({ token }) {
 								</tr>
 							</thead>
 							<tbody className='divide-y divide-gray-100'>
-								{members.length === 0 && (
+								{shownMembers.length === 0 && (
 									<tr>
 										<td colSpan={10} className='px-4 py-8 text-center text-gray-400'>No members found</td>
 									</tr>
 								)}
-								{members.map((m) => (
+								{shownMembers.map((m) => (
 									<tr
 										key={m.id}
 										onClick={() => setSelected(m)}

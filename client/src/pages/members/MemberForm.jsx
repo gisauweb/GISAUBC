@@ -138,7 +138,7 @@ export default function MemberForm({ onRegistered }) {
 				if (data.paymentMethod === 'interac' && proofFile && !paymentProofUrl) {
 					setProofUploading(true);
 					const nameParts = proofFile.name.split('.');
-					const ext = nameParts.length > 1 ? nameParts.pop() : 'jpg';
+					const ext = nameParts.length > 1 ? nameParts.pop().replace(/\W/g, '') : 'jpg';
 					const path = `${userId}/${Date.now()}.${ext}`;
 					const { error: uploadError } = await supabase.storage
 						.from('payment_proofs')
@@ -682,6 +682,12 @@ export default function MemberForm({ onRegistered }) {
 				<p className='text-gray-600 mb-6 text-sm'>
 					Your membership registration has been submitted successfully.
 					<br />
+					{registeredProfile?.paymentMethod === 'interac' && (
+						<>
+							We&apos;ll confirm your e-Transfer soon. Member pricing for events starts once it&apos;s confirmed.
+							<br />
+						</>
+					)}
 					If you have any questions, feel free to contact us.
 				</p>
 

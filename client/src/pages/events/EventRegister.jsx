@@ -19,7 +19,7 @@ const buttonClass =
 const MEMBERS_ONLY_UNPAID_MESSAGE =
 	"Your membership payment hasn't been confirmed yet, and this event is for members only. Once your membership payment is confirmed you can sign up here.";
 const R9_MESSAGE =
-	"Your membership payment hasn't been confirmed yet, so non-member pricing applies. Pay your membership at the door to get the member price.";
+	"Your membership payment hasn't been confirmed yet, so non-member pricing applies. If you chose cash, pay it at the door. If you sent an Interac e-Transfer, wait until we confirm it to get the member price.";
 
 const fetchProfile = ([, token]) =>
 	fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
