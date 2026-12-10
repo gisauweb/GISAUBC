@@ -2,6 +2,7 @@ import { formatEventDate } from 'libs/datetime';
 import { formatPrice, memberPrice } from 'libs/eventPricing';
 import { resendConfirmation } from 'libs/registrations';
 import { useState } from 'react';
+import ProofLink from 'shared/components/ProofLink';
 
 export const fullName = (r) => `${r.firstName} ${r.lastName}`.trim();
 export const isPaid = (r) => r.paymentStatus === 'paid_cash' || r.paymentStatus === 'paid_interac';
@@ -112,9 +113,9 @@ export default function RegistrationRow({ r, event, token, patch, refresh }) {
 			</div>
 
 			{r.paymentProofUrl && (
-				<a href={r.paymentProofUrl} target='_blank' rel='noreferrer' className='inline-block mt-2'>
-					<img src={r.paymentProofUrl} alt='Payment proof' className='h-16 w-16 object-cover rounded border border-gray-200' />
-				</a>
+				<ProofLink url={r.paymentProofUrl} className='block mt-2 text-xs underline'>
+					View screenshot
+				</ProofLink>
 			)}
 
 			{r.answers?.length > 0 && (

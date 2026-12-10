@@ -4,6 +4,7 @@ import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import CheckIcon from '@mui/icons-material/Check';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import { useEffect, useState } from 'react';
+import ProofLink from 'shared/components/ProofLink';
 
 const PAYMENT_STATUSES = ['unpaid', 'paid_card', 'paid_cash', 'paid_interac', 'paid_existing_member', 'refunded'];
 const MEMBERSHIP_TYPES = ['full', 'half'];
@@ -245,14 +246,12 @@ function DetailPanel({ member, token, onClose, onSaved }) {
 				</Field>
 				{member.paymentProofUrl && (
 					<Field label='Interac Proof Screenshot'>
-						<a
-							href={member.paymentProofUrl}
-							target='_blank'
-							rel='noopener noreferrer'
-							className='text-sm text-primary underline hover:opacity-70 break-all'
+						<ProofLink
+							url={member.paymentProofUrl}
+							className='text-left text-sm text-primary underline hover:opacity-70 break-all'
 						>
 							View uploaded proof <ArrowForwardIcon sx={{ fontSize: 14, verticalAlign: 'middle' }} />
-						</a>
+						</ProofLink>
 					</Field>
 				)}
 				<div className='text-xs text-gray-400 space-y-1 pt-1'>
@@ -441,7 +440,7 @@ export default function AdminMembers({ token }) {
 										<td className='px-4 py-3 text-gray-500 capitalize'>{m.membershipType === 'full' ? 'Full Year' : 'Half Term'}</td>
 										<td className='px-4 py-3'>
 											{m.paymentProofUrl
-												? <a href={m.paymentProofUrl} target='_blank' rel='noopener noreferrer' className='text-xs text-primary underline hover:opacity-70 whitespace-nowrap' onClick={(e) => e.stopPropagation()}>View Proof</a>
+												? <ProofLink url={m.paymentProofUrl} className='text-xs text-primary underline hover:opacity-70 whitespace-nowrap'>View Proof</ProofLink>
 												: <span className='text-xs text-gray-300'>—</span>}
 										</td>
 										<td className='px-4 py-3 text-gray-500 whitespace-nowrap'>{new Date(m.createdAt).toLocaleDateString()}</td>

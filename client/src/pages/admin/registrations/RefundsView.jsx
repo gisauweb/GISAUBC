@@ -3,6 +3,7 @@ import { formatEventDate } from 'libs/datetime';
 import { formatPrice } from 'libs/eventPricing';
 import { adminUpdateRegistration, getRefunds } from 'libs/registrations';
 import { useState } from 'react';
+import ProofLink from 'shared/components/ProofLink';
 import useSWR from 'swr';
 import RefundDialog from './RefundDialog';
 import { fullName } from './RegistrationRow';
@@ -116,9 +117,7 @@ export default function RefundsView({ token }) {
 						<div className='mt-1 text-xs text-gray-500 flex flex-wrap gap-x-4 gap-y-1'>
 							<span>Status: {r.paymentStatus}</span>
 							{r.paymentProofUrl && (
-								<a href={r.paymentProofUrl} target='_blank' rel='noreferrer' className='underline'>
-									Proof
-								</a>
+								<ProofLink url={r.paymentProofUrl}>Proof</ProofLink>
 							)}
 							<span>Cancelled {r.cancelledAt && formatEventDate(r.cancelledAt)}</span>
 							{r.refundStatus === 'requested' && <span className='text-amber-700 font-medium'>Waiting {daysWaiting(r)} {daysWaiting(r) === 1 ? 'day' : 'days'}</span>}

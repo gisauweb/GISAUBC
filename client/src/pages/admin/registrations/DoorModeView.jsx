@@ -1,5 +1,6 @@
 import { formatPrice } from 'libs/eventPricing';
 import { useRef, useState } from 'react';
+import ProofLink from 'shared/components/ProofLink';
 import { Flags, fullName, isPaid, owed } from './RegistrationRow';
 import useAdminRegistrations from './useAdminRegistrations';
 import WalkInDialog from './WalkInDialog';
@@ -33,9 +34,7 @@ function DoorRow({ r, event, patch, refocus, highlight }) {
 			{proofSent && (
 				<p className='mt-2 text-sm bg-amber-50 text-amber-800 rounded-lg px-3 py-2'>
 					<strong>Interac sent, not verified.</strong>{' '}
-					<a href={r.paymentProofUrl} target='_blank' rel='noreferrer' className='underline'>
-						View screenshot
-					</a>
+					<ProofLink url={r.paymentProofUrl}>View screenshot</ProofLink>
 				</p>
 			)}
 			<div className='flex flex-wrap gap-2 mt-3'>
