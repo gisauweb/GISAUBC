@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import supabase from 'libs/supabaseClient';
+import { takeReturnPath } from 'libs/safeReturnPath';
 
 const RECOVERY_FLAG = 'gisau-password-recovery';
 
@@ -56,7 +57,7 @@ export default function AuthCallback() {
 			}
 
 			if (data.session) {
-				finish('/app');
+				finish(takeReturnPath());
 				return;
 			}
 

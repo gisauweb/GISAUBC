@@ -1,9 +1,9 @@
 import type { Request, Response } from "express";
 import * as AuthService from "../services/auth.js";
 import { parseMarketingOptIn } from "../services/contacts.js";
-import * as PaymentService from "../services/payment.js";
+import { isOwnProofUrl } from "../services/paymentProof.js";
 
-const VALID_PAYMENT_METHODS = new Set(["card", "cash", "interac"]);
+const VALID_PAYMENT_METHODS = new Set(["cash", "interac"]);
 
 export async function me(req: Request, res: Response) {
 	const userId = req.user!.sub;
@@ -49,7 +49,6 @@ export async function register(req: Request, res: Response) {
 		recommendation,
 		paymentMethod,
 		merch,
-		paymentIntentId,
 		paymentProofUrl,
 		marketingOptIn,
 	} = req.body;
@@ -64,6 +63,16 @@ export async function register(req: Request, res: Response) {
 		return res.status(400).json({ error: "Invalid payment method" });
 	}
 
+	if (paymentMethod === "interac") {
+		if (!paymentProofUrl) {
+			return res.status(400).json({ error: "Please upload your Interac proof of payment" });
+		}
+		// Reject proof URLs outside the user's own folder in our storage bucket
+		if (!isOwnProofUrl(paymentProofUrl, userId, process.env.SUPABASE_URL!)) {
+			return res.status(400).json({ error: "Invalid proof of payment URL" });
+		}
+	}
+
 	// DB enum only supports 'full' | 'half'; map sem1/sem2 → 'half'
 	const dbMembershipType: "full" | "half" = membershipType === "full" ? "full" : "half";
 	const merchIds: string[] = Array.isArray(merch) ? merch.filter((id: string) => id !== "") : [];
@@ -71,59 +80,6 @@ export async function register(req: Request, res: Response) {
 	// Calculate the authoritative total server-side.
 	const expectedAmountCents = await AuthService.calculateExpectedTotal(membershipType, merchIds);
 	const totalPrice = String(expectedAmountCents / 100);
-
-	let hasPayed = false;
-	let resolvedPaymentStatus:
-		| "unpaid"
-		| "paid_card"
-		| "paid_cash"
-		| "paid_interac"
-		| "paid_existing_member"
-		| "refunded" = "unpaid";
-
-	if (paymentMethod === "card") {
-		if (!paymentIntentId) {
-			return res.status(402).json({ error: "Payment required" });
-		}
-		// Verify the intent succeeded AND the amount matches what we expect.
-		const verified = await PaymentService.verifyPayment(paymentIntentId, expectedAmountCents);
-		if (!verified) {
-			return res.status(402).json({ error: "Payment not completed or amount mismatch" });
-		}
-		hasPayed = true;
-		resolvedPaymentStatus = "paid_card";
-
-		// Stamp the intent with recovery data so the webhook can recreate the profile
-		// if the registration insert below fails (e.g. server crash, network drop).
-		await PaymentService.stampMembershipMetadata(paymentIntentId, {
-			type: "membership",
-			userId,
-			firstName,
-			lastName,
-			studentId: trimmedStudentId,
-			email: email ?? "",
-			faculty: faculty ?? "",
-			dbMembershipType,
-			yearOfStudy: yearOfStudy ?? "",
-			recommendation: String(recommendation ?? "").slice(0, 450),
-			totalPrice,
-			merch: JSON.stringify(merchIds),
-		});
-	} else if (paymentMethod === "cash") {
-		resolvedPaymentStatus = "unpaid"; // cash collected later by admin
-	} else if (paymentMethod === "interac") {
-		hasPayed = true;
-		resolvedPaymentStatus = "paid_interac";
-		// Reject proof URLs that don't originate from our own Supabase storage bucket
-		if (paymentProofUrl) {
-			// SUPABASE_URL includes /auth/v1 — extract just the base origin (https://xxx.supabase.co)
-			const supabaseOrigin = new URL(process.env.SUPABASE_URL!).origin;
-			const expectedPrefix = `${supabaseOrigin}/storage/v1/object/public/payment_proofs/`;
-			if (!paymentProofUrl.startsWith(expectedPrefix)) {
-				return res.status(400).json({ error: "Invalid proof of payment URL" });
-			}
-		}
-	}
 
 	try {
 		const profile = await AuthService.register_user({
@@ -137,9 +93,6 @@ export async function register(req: Request, res: Response) {
 			yearOfStudy,
 			recommendation,
 			paymentMethod,
-			hasPayed,
-			paymentStatus: resolvedPaymentStatus,
-			paymentIntentId: paymentMethod === "card" ? paymentIntentId : undefined,
 			paymentProofUrl: paymentMethod === "interac" ? paymentProofUrl : undefined,
 			totalPrice,
 			merch: merchIds,

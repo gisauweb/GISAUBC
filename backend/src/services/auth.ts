@@ -15,17 +15,8 @@ const MEMBERSHIP_PRICES: Record<string, number> = {
   sem2: 5,
 };
 
-/**
- * Returns the current academic year string (e.g. "2026-2027").
- * Academic year starts June 1 — matches the convention used throughout the codebase.
- */
-export const getCurrentAcademicYear = (): string => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth() + 1; // 1-indexed
-  const startYear = month >= 6 ? year : year - 1;
-  return `${startYear}-${startYear + 1}`;
-};
+import { getCurrentAcademicYear } from "./academicYear.js";
+export { getCurrentAcademicYear };
 
 /**
  * Calculates the expected total in cents from authoritative server-side prices.
@@ -64,74 +55,10 @@ export type RegisterInput = {
   yearOfStudy: string;
   recommendation?: string;
   paymentMethod: string;
-  hasPayed: boolean;
-  paymentStatus:
-    | "unpaid"
-    | "paid_card"
-    | "paid_cash"
-    | "paid_interac"
-    | "paid_existing_member"
-    | "refunded";
-  paymentIntentId?: string;
   paymentProofUrl?: string;
   totalPrice: string;
   merch?: string[];
   marketingOptIn?: boolean;
-};
-
-/**
- * Recreates a membership profile from a Stripe PaymentIntent's metadata.
- * Called by the webhook as a fallback when the normal registration flow fails.
- * Idempotent — silently ignores if the profile already exists.
- */
-export const register_user_from_webhook = async (
-  metadata: Record<string, string>,
-  paymentIntentId: string
-): Promise<void> => {
-  const {
-    userId,
-    firstName,
-    lastName,
-    studentId,
-    email,
-    faculty,
-    dbMembershipType,
-    yearOfStudy,
-    recommendation,
-    totalPrice,
-    merch,
-  } = metadata;
-
-  if (!userId || !firstName || !lastName || !studentId || !email) {
-    console.error(
-      "Webhook membership recovery: missing required metadata fields",
-      metadata
-    );
-    return;
-  }
-
-  try {
-    await register_user({
-      userId,
-      firstName,
-      lastName,
-      studentId,
-      email,
-      faculty: faculty ?? "",
-      membershipType: (dbMembershipType as "full" | "half") ?? "full",
-      yearOfStudy: yearOfStudy ?? "",
-      recommendation: recommendation ?? "",
-      paymentMethod: "card",
-      hasPayed: true,
-      paymentStatus: "paid_card",
-      paymentIntentId,
-      totalPrice: totalPrice ?? "0",
-      merch: merch ? JSON.parse(merch) : [],
-    });
-  } catch (e: any) {
-    if (e.message === "ALREADY_EXISTS") return; // idempotent
-    throw e;
-  }
 };
 
 export const get_profile = async (userId: string): Promise<Profile | null> => {
@@ -186,9 +113,9 @@ export const register_user = async (input: RegisterInput): Promise<Profile> => {
         yearOfStudy: input.yearOfStudy,
         recommendation: input.recommendation,
         paymentMethod: input.paymentMethod,
-        hasPayed: input.hasPayed,
-        paymentStatus: input.paymentStatus,
-        paymentIntentId: input.paymentIntentId,
+        // Every signup starts unpaid; an admin confirms cash or Interac later.
+        hasPayed: false,
+        paymentStatus: "unpaid",
         paymentProofUrl: input.paymentProofUrl,
         totalPrice: input.totalPrice,
         marketingOptIn: input.marketingOptIn ?? false,

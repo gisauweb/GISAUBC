@@ -7,7 +7,7 @@ import SchoolOutlinedIcon from '@mui/icons-material/SchoolOutlined';
 import { useNavigate } from 'react-router-dom';
 
 const SECTIONS = [
-	{ path: '/admin/members',       label: 'Members',             description: 'View and edit all registered members.',      icon: GroupOutlinedIcon },
+	{ path: '/admin/members',       label: 'Members',             description: 'View and edit members, confirm Interac payments.', icon: GroupOutlinedIcon },
 	{ path: '/admin/cash',          label: 'Cash Payments',       description: 'Approve pending cash payments.',             icon: PaymentsOutlinedIcon },
 	{ path: '/admin/events',        label: 'Events & Rantangan',  description: 'Create, edit, and publish posts.',           icon: EventOutlinedIcon },
 	{ path: '/admin/registrations', label: 'Event Registrations', description: 'See who signed up for each event.',          icon: ConfirmationNumberOutlinedIcon },

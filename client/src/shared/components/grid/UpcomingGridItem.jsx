@@ -1,17 +1,31 @@
 import { Box } from '@mui/material';
+import { formatPrice, getRegisterAction, isMembersOnly, spotsLeftLabel } from 'libs/eventPricing';
 import ReactGA from 'react-ga4';
+import { useNavigate } from 'react-router-dom';
 import Button from 'shared/components/button/Button';
 
 export default function UpcomingGridItem({ item }) {
 	const isEvent = item.type === 'event';
-	const isMembersOnly = item.priceRegular == null && item.priceMember != null;
+	const navigate = useNavigate();
+	const action = getRegisterAction(item);
+	// Internal events show their own members-only message on the signup page.
+	const gated = item.registrationMode !== 'internal' && isMembersOnly(item);
+	const spots = spotsLeftLabel(item);
+
+	const track = () => ReactGA.event({ category: 'Event', action: `Clicked register for ${item.title}` });
 
 	const handleRegisterButton = (link) => {
-		ReactGA.event({
-			category: 'Event',
-			action: 'Clicked register for SOTO',
-		});
+		track();
 		window.open(link, '_blank', 'noreferrer');
+	};
+
+	const handleRegister = () => {
+		if (action.kind === 'internal') {
+			track();
+			navigate(action.to);
+		} else {
+			handleRegisterButton(item.registrationLink);
+		}
 	};
 
 	return (
@@ -58,13 +72,17 @@ export default function UpcomingGridItem({ item }) {
 						<p className='px-3 py-1 bg-bg-cream w-fit rounded-md text-sm'>{item.location}</p>
 					</div>
 					<p className='whitespace-pre-line text-base font-proxima'>{item.description}</p>
-					{item.priceMember && <p className='text-lg font-semibold mt-3'>Members: ${item.priceMember}</p>}
-					{item.priceRegular && <p className='text-lg font-semibold'>Non-members: ${item.priceRegular}</p>}
+					{item.priceMember != null && (
+						<p className='text-lg font-semibold mt-3'>Members: {formatPrice(item.priceMember)}</p>
+					)}
+					{item.priceRegular != null && (
+						<p className='text-lg font-semibold'>Non-members: {formatPrice(item.priceRegular)}</p>
+					)}
 				</Box>
 				<div className='flex flex-col lg:flex-row lg:items-center space-y-6 lg:space-y-0 lg:space-x-3'>
 					{isEvent ? (
 						<>
-							{isMembersOnly ? (
+							{action.kind === 'none' ? null : gated ? (
 								<div className='flex flex-col gap-2'>
 									<Button
 										text='Members Only — Sign In'
@@ -73,12 +91,15 @@ export default function UpcomingGridItem({ item }) {
 									/>
 									<p className='text-sm text-gray-500'>This event is exclusive to GISAU members.</p>
 								</div>
+							) : action.kind === 'full' ? (
+								<Button text='Full' className='opacity-50 pointer-events-none' />
 							) : (
 								<Button
 									text={item.registrationButtonText || 'Register Here'}
-									handleClickButton={() => handleRegisterButton(item.registrationLink)}
+									handleClickButton={handleRegister}
 								/>
 							)}
+							{spots && <p className='text-sm text-gray-500'>{spots}</p>}
 							{item.infoLink && (
 								<Button
 									text={item.infoButtonText || 'Info Package'}

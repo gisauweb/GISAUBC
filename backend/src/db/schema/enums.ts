@@ -16,3 +16,14 @@ export const registrationStatus = pgEnum("registration_status", [
   "confirmed",
   "cancelled",
 ]);
+export const registrationMode = pgEnum("registration_mode", [
+  "none",
+  "external",
+  "internal",
+]);
+export const refundStatus = pgEnum("refund_status", [
+  "none",
+  "requested",
+  "refunded",
+  "declined",
+]);

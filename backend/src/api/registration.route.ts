@@ -1,32 +1,22 @@
 import express from "express";
 import * as RegistrationController from "../controllers/registration.controller.js";
 import { requireAdmin, requireAuth } from "../middleware.js";
+import { registrationReadLimiter, registrationWriteLimiter } from "../rateLimits.js";
 
 const router = express.Router();
+const admin = [requireAuth, requireAdmin];
 
-/**
- * GET /registrations/me
- * Get the authenticated user's event registrations.
- */
-router.get("/me", requireAuth, RegistrationController.getMyRegistrations);
+// Specific paths come before /:eventId.
+router.get("/me", requireAuth, registrationReadLimiter, RegistrationController.getMyRegistrations);
+router.get("/quote/:eventId", requireAuth, registrationReadLimiter, RegistrationController.getQuote);
+router.post("/", requireAuth, registrationWriteLimiter, RegistrationController.registerForEvent);
 
-/**
- * GET /registrations/:eventId
- * Get all registrations for an event. Admin only.
- */
-router.get("/:eventId", requireAuth, requireAdmin, RegistrationController.getEventRegistrations);
+router.get("/admin/event/:eventId", ...admin, RegistrationController.getEventRegistrations);
+router.get("/admin/refunds", ...admin, RegistrationController.getRefunds);
+router.post("/admin/walk-in", ...admin, RegistrationController.addWalkIn);
+router.post("/admin/:id/resend-email", ...admin, RegistrationController.resendConfirmation);
+router.patch("/admin/:id", ...admin, RegistrationController.adminUpdateRegistration);
 
-/**
- * POST /registrations
- * Register the authenticated user for an event.
- * Body: { eventId: number, paymentIntentId?: string }
- */
-router.post("/", requireAuth, RegistrationController.registerForEvent);
-
-/**
- * DELETE /registrations/:eventId
- * Cancel the authenticated user's registration for an event.
- */
-router.delete("/:eventId", requireAuth, RegistrationController.cancelRegistration);
+router.delete("/:eventId", requireAuth, registrationWriteLimiter, RegistrationController.cancelRegistration);
 
 export default router;

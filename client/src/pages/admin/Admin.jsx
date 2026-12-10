@@ -4,8 +4,10 @@ import supabase from 'libs/supabaseClient';
 import { useEffect, useRef, useState } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import AdminDashboard from './AdminDashboard';
+import AdminEvents from './AdminEvents';
 import AdminLayout from './AdminLayout';
 import AdminMembers from './AdminMembers';
+import AdminRegistrations from './AdminRegistrations';
 import AdminSignIn from './AdminSignIn';
 import AdminCashPayments from './AdminCashPayments';
 
@@ -28,6 +30,7 @@ export default function AdminApp() {
 
 	const isRefreshing = useRef(false);
 	const profileLoaded = useRef(false);
+	const userId = useRef(null);
 
 	const refreshAccountState = async () => {
 		if (isRefreshing.current) return;
@@ -37,6 +40,7 @@ export default function AdminApp() {
 		try {
 			const { data } = await supabase.auth.getSession();
 			const session = data.session;
+			userId.current = session?.user.id ?? null;
 
 			if (!session) {
 				setEmail(null);
@@ -72,9 +76,12 @@ export default function AdminApp() {
 	useEffect(() => {
 		refreshAccountState();
 
-		const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+		const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
 			if (event === 'SIGNED_IN' && !profileLoaded.current) {
 				refreshAccountState();
+			} else if (session && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+				if (session.user.id === userId.current) setToken(session.access_token);
+				else setTimeout(refreshAccountState); // a different user: recheck admin access, outside the auth callback
 			}
 		});
 
@@ -135,8 +142,8 @@ export default function AdminApp() {
 				<Route index element={<AdminDashboard profile={profile} />} />
 				<Route path='members' element={<AdminMembers token={token} />} />
 				<Route path='cash' element={<AdminCashPayments token={token} />} />
-				<Route path='events' element={<ComingSoon page='Events & Rantangan' />} />
-				<Route path='registrations' element={<ComingSoon page='Event Registrations' />} />
+				<Route path='events' element={<AdminEvents token={token} />} />
+				<Route path='registrations' element={<AdminRegistrations token={token} />} />
 				<Route path='existing' element={<ComingSoon page='Existing Members' />} />
 				<Route path='merch' element={<ComingSoon page='Merch' />} />
 			</Routes>

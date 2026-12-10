@@ -2,17 +2,16 @@ import type { InferSelectModel } from "drizzle-orm";
 import { and, desc, eq, gt, gte, lt } from "drizzle-orm";
 import db from "../db/database.js";
 import { posts } from "../db/schema/index.js";
+import type { PostInput } from "./postInput.js";
+import { get_counts_for_events } from "./registration.js";
 
 // Automatically inferred type of a post
 export type Post = InferSelectModel<typeof posts>;
 
-// Type for creating a post (exclude id and timestamps)
-export type CreatePostInput = Omit<Post, "id" | "createdAt" | "updatedAt">;
-
-// Type for updating a post (partial)
-export type UpdatePostInput = Partial<
-  Omit<Post, "id" | "createdAt" | "updatedAt">
->;
+export type PostWithCounts = Post & {
+  registeredCount: number;
+  spotsLeft: number | null;
+};
 
 export enum EventType {
   Event = "event",
@@ -24,12 +23,27 @@ export enum PostStatus {
   Published = "published",
 }
 
+const withCounts = async (rows: Post[]): Promise<PostWithCounts[]> => {
+  const counts = await get_counts_for_events(
+    rows.filter((p) => p.registrationMode === "internal").map((p) => p.id),
+  );
+  return rows.map((p) => {
+    const registeredCount = counts.get(p.id) ?? 0;
+    const spotsLeft =
+      p.capacity === null ? null : Math.max(0, p.capacity - registeredCount);
+    return { ...p, registeredCount, spotsLeft };
+  });
+};
+
 /**
- * Get all posts
+ * Get all published posts
  */
 export const get_all_posts = async (): Promise<Post[] | null> => {
   try {
-    const result = await db.select().from(posts);
+    const result = await db
+      .select()
+      .from(posts)
+      .where(eq(posts.status, PostStatus.Published));
     return result;
   } catch (err) {
     console.error("Error fetching posts:", err);
@@ -40,9 +54,10 @@ export const get_all_posts = async (): Promise<Post[] | null> => {
 /**
  * Adds a new post to the database.
  */
-export const add_post = async (postData: CreatePostInput): Promise<Post> => {
+export const add_post = async (
+  postData: PostInput & Pick<Post, "title" | "date" | "location" | "type" | "coverImage">,
+): Promise<Post> => {
   try {
-    postData.date = new Date(postData.date);
     const [result] = await db.insert(posts).values(postData).returning();
     if (!result) throw new Error("Failed to insert post");
     return result;
@@ -52,32 +67,68 @@ export const add_post = async (postData: CreatePostInput): Promise<Post> => {
   }
 };
 
+export const get_admin_posts = async (): Promise<PostWithCounts[]> =>
+  withCounts(await db.select().from(posts).orderBy(desc(posts.date)));
+
+/**
+ * Published post by id with registration questions and counts; null if missing or draft.
+ */
+export const get_published_post = async (
+  id: number,
+): Promise<PostWithCounts | null> => {
+  const [row] = await db
+    .select()
+    .from(posts)
+    .where(and(eq(posts.id, id), eq(posts.status, PostStatus.Published)));
+  if (!row) return null;
+  const [withCount] = await withCounts([row]);
+  return withCount ?? null;
+};
+
+export const get_registration_window = async (id: number) => {
+  const [row] = await db
+    .select({
+      opens: posts.registrationOpensAt,
+      closes: posts.registrationClosesAt,
+    })
+    .from(posts)
+    .where(eq(posts.id, id));
+  return row ?? null;
+};
+
+export const update_post = async (
+  id: number,
+  patch: PostInput,
+): Promise<Post | null> => {
+  const [row] = await db
+    .update(posts)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(eq(posts.id, id))
+    .returning();
+  return row ?? null;
+};
+
 /**
  * Get upcoming posts
  * - Filters posts where date is in the future
  */
 export const get_upcoming_posts = async (
   type: EventType | undefined
-): Promise<Post[]> => {
+): Promise<Omit<PostWithCounts, "registrationQuestions">[]> => {
   try {
-    const now = new Date();
-    if (type) {
-      return await db
-        .select()
-        .from(posts)
-        .where(
-          and(
-            gt(posts.date, now),
-            eq(posts.type, type),
-            eq(posts.status, PostStatus.Published)
-          )
-        ); // date > now
-    }
-
-    return await db
+    const rows = await db
       .select()
       .from(posts)
-      .where(and(gt(posts.date, now), eq(posts.status, PostStatus.Published))); // date > now
+      .where(
+        and(
+          gt(posts.date, new Date()),
+          eq(posts.status, PostStatus.Published),
+          type ? eq(posts.type, type) : undefined
+        )
+      );
+    return (await withCounts(rows)).map(
+      ({ registrationQuestions: _q, ...rest }) => rest
+    );
   } catch (err) {
     console.error("Error fetching upcoming posts:", err);
     throw err;
