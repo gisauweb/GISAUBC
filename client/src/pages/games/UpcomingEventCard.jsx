@@ -1,7 +1,7 @@
 import { MapPinIcon, TagIcon, UserGroupIcon, LockClosedIcon } from '@heroicons/react/24/solid';
 import { useUpcomingPosts, EventType } from 'hooks/usePosts';
 import { useMyRegistrations } from 'hooks/useRegistrations';
-import { getRegisterAction, spotsLeftLabel } from 'libs/eventPricing';
+import { getRegisterAction, isMembersOnly, spotsLeftLabel } from 'libs/eventPricing';
 import ReactGA from 'react-ga4';
 import { useNavigate } from 'react-router-dom';
 
@@ -51,7 +51,7 @@ export default function UpcomingEventCard({ isMember = false, token }) {
 
 			<div className='flex flex-col gap-4'>
 				{posts.map((event) => {
-					const isOpenToAll = event.priceRegular != null;
+					const isOpenToAll = !isMembersOnly(event);
 					const canRegister = isMember || isOpenToAll;
 					const action = getRegisterAction(event);
 					const spots = spotsLeftLabel(event);

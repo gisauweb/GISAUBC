@@ -6,6 +6,7 @@ import { useState } from 'react';
 export const fullName = (r) => `${r.firstName} ${r.lastName}`.trim();
 export const isPaid = (r) => r.paymentStatus === 'paid_cash' || r.paymentStatus === 'paid_interac';
 export const owed = (r) => (r.status === 'confirmed' && r.paymentStatus === 'unpaid' ? Number(r.amountDue) : 0);
+export const notEmailed = (r) => r.status === 'confirmed' && !!r.email && !r.isWalkIn && !r.confirmationEmailSentAt;
 
 const PAYMENT_LABEL = { unpaid: 'Unpaid', paid_cash: 'Paid (cash)', paid_interac: 'Paid (Interac)', refunded: 'Refunded' };
 const REFUND_LABEL = { requested: 'Refund requested', refunded: 'Refunded', declined: 'Refund declined' };
@@ -47,7 +48,7 @@ export function Flags({ r, event, onMemberPrice }) {
 
 const btn = 'px-3 py-1.5 text-xs font-medium border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50';
 
-export default function RegistrationRow({ r, event, token, patch }) {
+export default function RegistrationRow({ r, event, token, patch, refresh }) {
 	const [busy, setBusy] = useState(false);
 	const run = async (body) => {
 		setBusy(true);
@@ -70,6 +71,7 @@ export default function RegistrationRow({ r, event, token, patch }) {
 		try {
 			await resendConfirmation(token, r.id);
 			window.alert('Email sent');
+			refresh();
 		} catch (e) {
 			window.alert(e.message);
 		}
@@ -101,7 +103,7 @@ export default function RegistrationRow({ r, event, token, patch }) {
 			<div className='flex flex-wrap items-center gap-1.5 mt-2'>
 				<Flags r={r} event={event} onMemberPrice={(price) => run({ amountDue: price })} />
 				{r.isWalkIn && <Badge tone='blue'>Walk-in</Badge>}
-				{r.email && !r.isWalkIn && !r.confirmationEmailSentAt && <Badge tone='amber'>Not emailed</Badge>}
+				{notEmailed(r) && <Badge tone='amber'>Not emailed</Badge>}
 				{r.refundStatus !== 'none' && (
 					<Badge tone={r.refundStatus === 'requested' ? 'amber' : 'gray'}>{REFUND_LABEL[r.refundStatus]}</Badge>
 				)}
@@ -164,7 +166,7 @@ export default function RegistrationRow({ r, event, token, patch }) {
 						Restore
 					</button>
 				)}
-				{r.email && (
+				{active && r.email && (
 					<button type='button' disabled={busy} className={btn} onClick={resend}>
 						Resend email
 					</button>
