@@ -30,6 +30,7 @@ export default function AdminApp() {
 
 	const isRefreshing = useRef(false);
 	const profileLoaded = useRef(false);
+	const userId = useRef(null);
 
 	const refreshAccountState = async () => {
 		if (isRefreshing.current) return;
@@ -39,6 +40,7 @@ export default function AdminApp() {
 		try {
 			const { data } = await supabase.auth.getSession();
 			const session = data.session;
+			userId.current = session?.user.id ?? null;
 
 			if (!session) {
 				setEmail(null);
@@ -74,9 +76,12 @@ export default function AdminApp() {
 	useEffect(() => {
 		refreshAccountState();
 
-		const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+		const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
 			if (event === 'SIGNED_IN' && !profileLoaded.current) {
 				refreshAccountState();
+			} else if (session && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+				if (session.user.id === userId.current) setToken(session.access_token);
+				else setTimeout(refreshAccountState); // a different user: recheck admin access, outside the auth callback
 			}
 		});
 

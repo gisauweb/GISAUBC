@@ -29,7 +29,9 @@ async function fetchEvents([, token]) {
 
 export default function AdminRegistrations({ token }) {
 	const [params, setParams] = useSearchParams();
-	const { data: events, error } = useSWR(token ? ['admin-events', token] : null, fetchEvents);
+	const { data: events, error } = useSWR(token ? ['admin-events', token] : null, fetchEvents, {
+		keepPreviousData: true,
+	});
 
 	const view = VIEWS.some(([k]) => k === params.get('view')) ? params.get('view') : 'attendees';
 	const event = events?.find((e) => e.id === Number(params.get('event'))) ?? events?.[0];

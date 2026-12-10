@@ -15,6 +15,7 @@ function DoorRow({ r, event, patch, refocus, highlight }) {
 		refocus();
 	};
 	const due = owed(r);
+	const proofSent = due > 0 && r.paymentMethod === 'interac' && !!r.paymentProofUrl;
 
 	return (
 		<li id={`reg-${r.id}`} className={`bg-white border rounded-xl p-3 ${highlight ? 'border-primary ring-2 ring-primary/30' : 'border-gray-200'}`}>
@@ -25,31 +26,47 @@ function DoorRow({ r, event, patch, refocus, highlight }) {
 						<Flags r={r} event={event} onMemberPrice={(price) => run({ amountDue: price })} />
 					</div>
 				</div>
-				<div className={`text-right shrink-0 ${due > 0 ? 'text-2xl font-bold text-red-600' : 'text-base font-semibold text-gray-500'}`}>
+				<div className={`text-right shrink-0 ${due > 0 ? `text-2xl font-bold ${proofSent ? 'text-amber-700' : 'text-red-600'}` : 'text-base font-semibold text-gray-500'}`}>
 					{due > 0 ? formatPrice(r.amountDue) : isPaid(r) ? 'Paid' : 'Free'}
 				</div>
 			</div>
-			<div className='flex gap-2 mt-3'>
+			{proofSent && (
+				<p className='mt-2 text-sm bg-amber-50 text-amber-800 rounded-lg px-3 py-2'>
+					<strong>Interac sent, not verified.</strong>{' '}
+					<a href={r.paymentProofUrl} target='_blank' rel='noreferrer' className='underline'>
+						View screenshot
+					</a>
+				</p>
+			)}
+			<div className='flex flex-wrap gap-2 mt-3'>
 				{r.checkedInAt ? (
 					<button type='button' disabled={busy} onClick={() => run({ checkedIn: false })} className={`${big} flex-1 border border-gray-300 text-gray-700`}>
 						Undo
 					</button>
 				) : (
-					<>
-						<button type='button' disabled={busy} onClick={() => run({ checkedIn: true })} className={`${big} flex-1 bg-primary text-white`}>
-							Check in
-						</button>
-						{due > 0 && (
-							<button
-								type='button'
-								disabled={busy}
-								onClick={() => run({ paymentStatus: 'paid_cash', checkedIn: true })}
-								className={`${big} flex-1 bg-green-600 text-white`}
-							>
-								Took cash {formatPrice(r.amountDue)}
-							</button>
-						)}
-					</>
+					<button type='button' disabled={busy} onClick={() => run({ checkedIn: true })} className={`${big} flex-1 bg-primary text-white`}>
+						Check in
+					</button>
+				)}
+				{proofSent && (
+					<button
+						type='button'
+						disabled={busy}
+						onClick={() => run({ paymentStatus: 'paid_interac' })}
+						className={`${big} flex-1 bg-green-600 text-white`}
+					>
+						Interac verified
+					</button>
+				)}
+				{due > 0 && !proofSent && (
+					<button
+						type='button'
+						disabled={busy}
+						onClick={() => run({ paymentStatus: 'paid_cash', ...(!r.checkedInAt && { checkedIn: true }) })}
+						className={`${big} flex-1 bg-green-600 text-white`}
+					>
+						Took cash {formatPrice(r.amountDue)}
+					</button>
 				)}
 			</div>
 		</li>
@@ -64,7 +81,7 @@ export default function DoorModeView({ token, event }) {
 	const { rows, error, patch, merge, mutate } = useAdminRegistrations(token, event.id, false, 15000);
 	const refocus = () => inputRef.current?.focus();
 
-	if (error) return <p className='text-red-500 text-sm'>{error.message}</p>;
+	if (error && !rows) return <p className='text-red-500 text-sm'>{error.message}</p>;
 	if (!rows) return <p className='text-gray-500 text-sm'>Loading...</p>;
 
 	const active = rows.filter((r) => r.status === 'confirmed');
@@ -110,6 +127,11 @@ export default function DoorModeView({ token, event }) {
 					}}
 					className='w-full border-2 border-gray-300 rounded-xl px-4 py-3 text-lg focus:outline-none focus:border-primary'
 				/>
+				{error && (
+					<p role='status' className='text-sm text-amber-800'>
+						Couldn&apos;t refresh. Showing the last list.
+					</p>
+				)}
 			</div>
 
 			<ul className='space-y-3'>
