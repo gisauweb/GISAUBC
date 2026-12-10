@@ -1,6 +1,5 @@
 import {
   pgTable,
-  pgPolicy,
   unique,
   uuid,
   text,
@@ -9,7 +8,6 @@ import {
   boolean,
   serial,
 } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
 import { membershipType, userRole, paymentStatus } from "./enums.js";
 
 export const profiles = pgTable(
@@ -63,14 +61,9 @@ export const profiles = pgTable(
     // Student ID and email must be unique within a given year
     unique("profiles_student_year_unique").on(table.studentId, table.academicYear),
     unique("profiles_email_year_unique").on(table.email, table.academicYear),
-    pgPolicy("Enable insert for authenticated users only", {
-      as: "permissive",
-      for: "insert",
-      to: ["authenticated"],
-      withCheck: sql`(( SELECT auth.uid() AS uid) = user_id)`,
-    }),
   ]
-);
+  // No insert policy: it would let users create their own admin profile through Supabase.
+).enableRLS();
 
 /** @deprecated Signup no longer consults this allowlist. Table kept in place; do not drop. */
 export const existingMembers = pgTable("existing_members", {
